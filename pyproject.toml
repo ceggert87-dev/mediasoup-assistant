@@ -18,13 +18,17 @@ dependencies = [
     "pydantic-core>=2.50.5",
     "pydantic>=2.14.4",
     "streamlit>=1.68.0",
+    "pandas>=3.1.2",
+    "tqdm>=4.70.2",
 ]
 
 [project.scripts]
 
 console = "app.main:main"
-search-eval = "app.test.search_eval:main"
 app = "app.ui.launcher:main"
+eval-answers = "app.evaluation.answer_questions:main"
+eval-judge = "app.evaluation.judge:main"
+eval-search = "app.evaluation.search_eval:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]

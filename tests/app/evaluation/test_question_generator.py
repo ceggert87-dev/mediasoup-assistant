@@ -1,4 +1,4 @@
-"""Tests for ``app.data.question_generator``.
+"""Tests for ``app.evaluation.question_generator``.
 
 No real LLM is called: the agent's model is swapped for pydantic-ai's
 ``TestModel`` (fixed output) or ``FunctionModel`` (a function that sees the
@@ -13,7 +13,7 @@ from anthropic import AsyncAnthropic
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 
-from app.data.question_generator import QuestionGenerator, QuestionSet
+from app.evaluation.question_generator import QuestionGenerator, QuestionSet
 
 MODEL_NAME = "claude-test-model"
 

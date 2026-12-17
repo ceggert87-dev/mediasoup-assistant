@@ -15,6 +15,8 @@ from app.logging.file_logging import log_interaction_to_file
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 
+AGENT_NAME = "mediasoup_agent_v8"  # also the prefix of its log files
+
 REPO_OWNER = "versatica"
 REPO_NAME = "mediasoup"
 REPO_BRANCH = "v3"
@@ -55,7 +57,7 @@ class MediasoupAgent:
         search: RepositorySearch,
         client: AsyncAnthropic | None = None,
         model: str = DEFAULT_MODEL,
-        name: str = "mediasoup_agent_v8",
+        name: str = AGENT_NAME,
         instructions: str = SYSTEM_PROMPT,
     ):
         def mediasoup_hybrid_search(query: str) -> list[dict]:

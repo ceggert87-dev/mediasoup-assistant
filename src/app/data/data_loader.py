@@ -10,7 +10,7 @@ import re
 
 
 
-def _read_repo_markdowns(repo_owner, repo_name, branch="main"):
+def read_repo_markdowns(repo_owner, repo_name, branch="main"):
     """
     Download and parse all markdown files from a GitHub repository.
 
@@ -95,7 +95,7 @@ def fetch_documentation_chunks(repo_owner, repo_name, branch="main"):
     :return: The documentation of the repository, separated into chunks including meta information
     like 'filename' and the content in 'section'.
     """
-    docs = _read_repo_markdowns(repo_owner, repo_name, branch)
+    docs = read_repo_markdowns(repo_owner, repo_name, branch)
 
     chunks = []
     for doc in docs:

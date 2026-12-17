@@ -94,6 +94,7 @@ dependencies = [
     { name = "anthropic" },
     { name = "minsearch" },
     { name = "numpy" },
+    { name = "pandas" },
     { name = "pydantic" },
     { name = "pydantic-ai" },
     { name = "pydantic-core" },
@@ -101,6 +102,7 @@ dependencies = [
     { name = "requests" },
     { name = "sentence-transformers" },
     { name = "streamlit" },
+    { name = "tqdm" },
 ]
 
 [package.dev-dependencies]
@@ -114,6 +116,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=2.21.0" },
     { name = "minsearch", specifier = ">=0.0.5" },
     { name = "numpy", specifier = ">=2.5.5" },
+    { name = "pandas", specifier = ">=3.1.2" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-ai", specifier = "==2.81.0" },
     { name = "pydantic-core", specifier = ">=2.50.5" },
@@ -121,6 +124,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32.5" },
     { name = "sentence-transformers", specifier = ">=6.3.0" },
     { name = "streamlit", specifier = ">=1.68.0" },
+    { name = "tqdm", specifier = ">=4.70.2" },
 ]
 
 [package.metadata.requires-dev]

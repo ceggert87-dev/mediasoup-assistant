@@ -4,8 +4,8 @@ Typical use:
 
     generator = QuestionGenerator()
     question_set = await generator.load_or_generate(
-        Path("questions.json"),
-        lambda: [chunk["section"] for chunk in chunks],
+        Path("evaluations/questions.json"),
+        lambda: [doc["content"] for doc in docs],
     )
     for question in question_set.questions:
         ...

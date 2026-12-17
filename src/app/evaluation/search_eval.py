@@ -3,9 +3,9 @@
 This is not an automated test: the results are printed so a human can judge
 their quality. Run it with::
 
-    uv run search-eval                  # hybrid search (default)
-    uv run search-eval text vector      # one or more specific strategies
-    uv run search-eval all
+    uv run eval-search                  # hybrid search (default)
+    uv run eval-search text vector      # one or more specific strategies
+    uv run eval-search all
 
 Observations so far (mediasoup docs):
 

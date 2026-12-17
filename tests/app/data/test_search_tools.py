@@ -2,7 +2,7 @@
 
 The Hugging Face embedding model is never downloaded: ``SentenceTransformer`` is
 replaced by ``FakeEmbedder`` for every test in this file. Ranking quality with
-the real model is checked by hand with ``uv run search-eval``, so these tests
+the real model is checked by hand with ``uv run eval-search``, so these tests
 only cover this module's own logic: when the model is loaded, and how hybrid
 search merges results.
 

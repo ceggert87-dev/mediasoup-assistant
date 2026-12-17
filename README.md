@@ -67,7 +67,8 @@ Then run the commands below without the `uv run` prefix.
 |---|---|
 | `uv run app` | Starts the Streamlit web chat (http://localhost:8501) |
 | `uv run console` | Starts the chat in the terminal (`stop`, `quit` or Ctrl-D to exit) |
-| `uv run search-eval [text\|vector\|hybrid\|all]` | Prints search results for a fixed set of test queries |
+
+For the evaluation commands (`eval-answers`, `eval-judge`, `eval-search`), see [Evaluation](#evaluation).
 
 Streamlit options are passed through:
 
@@ -93,6 +94,7 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 | LLM model | `DEFAULT_MODEL` in `src/app/mediasoup_agent.py` |
 | Source repo / branch | `REPO_*` constants in `src/app/mediasoup_agent.py` |
 | Embedding model | `MODEL_NAME` in `src/app/data/search_tools.py` |
+| Judge model | `JUDGE_MODEL` in `src/app/evaluation/judge.py` |
 | UI theme | `.streamlit/config.toml` |
 
 ### Project structure
@@ -103,7 +105,7 @@ src/app/
 ├── ui/       # Streamlit app
 ├── data/     # Loading, chunking and searching the docs; chat storage
 ├── logging/  # Interaction logs
-└── test/     # Manual search evaluation
+└── evaluation/  # Offline evaluation of the agent (not used by the app)
 tests/        # Automated pytest tests
 ```
 
@@ -118,19 +120,47 @@ uv run pytest                     # all tests
 uv run pytest -m "not network"    # skip tests that need internet access
 ```
 
-Search quality is checked by hand:
+How good the agent's answers are is measured separately, see [Evaluation](#evaluation).
 
-```bash
-uv run search-eval                # hybrid search (default)
-uv run search-eval text vector    # compare strategies
-uv run search-eval all
+## Evaluation
+
+A separate step before improving the agent, kept in `src/app/evaluation/` and never used by the app itself. It calls Claude, so each run costs money.
+
+```mermaid
+flowchart LR
+    D[mediasoup docs] --> Q["1 · LLM generates questions<br>evaluations/questions.json"]
+    Q --> A["2 · Agent answers<br>logs/*.json"]
+    A --> J["3 · LLM judge grades<br>evaluations/*.csv"]
 ```
 
-Look at the printed results and judge their relevance. Notes from earlier runs are in the docstring of `src/app/test/search_eval.py`.
+| Step | Command | Result |
+|---|---|---|
+| 1 + 2. Generate questions, let the agent answer | `uv run eval-answers` | Questions in `evaluations/questions.json` (generated once, then reused); one log per answer in `logs/`, marked `ai-generated` |
+| 3. Grade the answers | `uv run eval-judge` | `evaluations/<timestamp>.csv` with every check per answer, and `<timestamp>_summary.csv` with the averages |
+
+Useful options:
+
+```bash
+uv run eval-answers --limit 5         # try it out with only 5 questions
+uv run eval-answers --regenerate      # new set of questions
+uv run eval-answers --manual          # hand-written questions with known pitfalls instead
+uv run eval-judge --source manual     # grade the answers to those
+```
+
+The judge (a stronger model than the agent's) checks each answer for: following and not breaking the instructions, relevance, clarity and correctness, citations, completeness, and use of the search tool. It also gives a total score from 0.0 to 1.0 that rewards concise answers. To compare agent versions, change `AGENT_NAME` in `src/app/mediasoup_agent.py` with each change, since the judge only grades logs of the current name.
+
+**Search quality** is checked by hand, without an LLM:
+
+```bash
+uv run eval-search                # hybrid search (default)
+uv run eval-search text vector    # compare strategies
+uv run eval-search all
+```
+
+Look at the printed results and judge their relevance. Notes from earlier runs are in the docstring of `src/app/evaluation/search_eval.py`.
 
 ## Roadmap
 
-- [ ] Automated evaluation of answers, using the questions from `QuestionGenerator` and the logs in `logs/`
 - [ ] Index source code as well as Markdown (for questions such as how fuzzing is implemented)
 - [ ] Cache the downloaded docs and embeddings between runs
 
@@ -146,7 +176,7 @@ GitHub could not be reached, or the repo or branch name is wrong. Check your con
 Run `ant auth status` to see which credentials are in use, and `ant auth login` to sign in again. If an old `ANTHROPIC_API_KEY` is set in your shell, it overrides the CLI login, so unset it.
 
 **Where is my data stored?**
-Chats are saved in `conversations/` and interaction logs in `logs/`, both in the current working directory. Both may contain private questions, so both folders are git-ignored.
+Chats are saved in `conversations/` and interaction logs in `logs/`, both in the current working directory. Both may contain private questions, so both folders are git-ignored. Evaluation questions and results are saved in `evaluations/`.
 
 ## Contributing
 

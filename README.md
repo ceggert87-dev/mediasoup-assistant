@@ -2,6 +2,10 @@
 
 An AI chat assistant that answers questions about [mediasoup](https://github.com/versatica/mediasoup) and links each answer to the documentation it came from.
 
+> [!WARNING]  
+> This project is for learning purposes only and was created as part of the [AI Hero: 7-Day AI Agents Crash-Course](https://aishippinglabs.com/courses/aihero).
+> It is not maintained and has no practical use.
+
 ![Python](https://img.shields.io/badge/python-3.15%2B-blue)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-ff4b4b)
 ![Claude](https://img.shields.io/badge/LLM-Claude-d97757)

@@ -8,7 +8,7 @@ An AI chat assistant that answers questions about [mediasoup](https://github.com
 
 ## Overview
 
-mediasoup's documentation is spread over many Markdown files in its repository (changelog, build steps, packet structure, fuzzing, …). Finding the right passage takes time.
+mediasoup's documentation is spread over multiple Markdown files in its repository (changelog, build steps, packet structure, fuzzing, …). Finding the right passage takes time.
 
 This assistant does the searching for you:
 
@@ -169,6 +169,7 @@ Look at the printed results and judge their relevance. Notes from earlier runs a
 ## Roadmap
 
 - [ ] Index source code as well as Markdown (for questions such as how fuzzing is implemented)
+- [ ] Add a web-search to look things up in the official documentation if something cannot be fully answered
 - [ ] Cache the downloaded docs and embeddings between runs
 
 ## FAQ / Troubleshooting
@@ -191,6 +192,6 @@ This is a one-off personal course project for learning purposes with little actu
 
 ## Credits
 
-- [AI Hero course](https://aishippinglabs.com/courses/aihero/) by AI Shipping Labs, which this project is built in (large parts of the codes are directly taken from it)
+- [AI Hero course](https://aishippinglabs.com/courses/aihero/) by AI Shipping Labs, which this project is built in (large parts of the code are directly taken from it)
 - [mediasoup](https://mediasoup.org) by Versatica, whose documentation this assistant answers questions about
 - [pydantic-ai](https://ai.pydantic.dev), [Anthropic Claude](https://www.anthropic.com), [minsearch](https://github.com/alexeygrigorev/minsearch), [sentence-transformers](https://www.sbert.net), [Streamlit](https://streamlit.io)

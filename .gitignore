@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Saved chat conversations (local, may contain private questions)
+conversations/
+
+# Agent interaction logs (contain full conversations)
+logs/
+
+# IDE settings
+.idea/

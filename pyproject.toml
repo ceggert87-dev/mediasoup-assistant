@@ -1,0 +1,31 @@
+[project]
+name = "app"
+version = "0.1.0"
+description = "AI chat assistant that answers questions about mediasoup and links each answer to the documentation it came from."
+readme = "README.md"
+authors = [
+    { name = "ceggert87-dev", email = "eggert.christoph@googlemail.com" }
+]
+requires-python = ">=3.15"
+dependencies = [
+    "minsearch>=0.0.5",
+    "anthropic>=2.21.0",
+    "pydantic-ai==2.81.0",
+    "python-frontmatter>=1.1.0",
+    "requests>=2.32.5",
+    "sentence-transformers>=6.3.0",
+    "numpy>=2.5.5",
+    "pydantic-core>=2.50.5",
+    "pydantic>=2.14.4",
+    "streamlit>=1.68.0",
+]
+
+[project.scripts]
+
+console = "app.main:main"
+search-eval = "app.test.search_eval:main"
+app = "app.ui.launcher:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"

@@ -1,0 +1,149 @@
+# mediasoup assistant
+
+An AI chat assistant that answers questions about [mediasoup](https://github.com/versatica/mediasoup) and links each answer to the documentation it came from.
+
+![Python](https://img.shields.io/badge/python-3.15%2B-blue)
+![Streamlit](https://img.shields.io/badge/UI-Streamlit-ff4b4b)
+![Claude](https://img.shields.io/badge/LLM-Claude-d97757)
+
+## Overview
+
+mediasoup's documentation is spread over many Markdown files in its repository (changelog, build steps, packet structure, fuzzing, …). Finding the right passage takes time.
+
+This assistant does the searching for you:
+
+1. Downloads every Markdown file from the `versatica/mediasoup` repository and splits it into sections.
+2. Indexes the sections with **hybrid search** (keyword + semantic embeddings).
+3. A Claude agent searches the index, often several times per question, and writes an answer that includes **GitHub links to its sources**.
+
+![Streamlit chat UI](docs/screenshot.png)
+
+## Features
+
+- 💬 **Two interfaces**: a Streamlit web chat and a terminal chat
+- 🔎 **Hybrid search** using [minsearch](https://github.com/alexeygrigorev/minsearch) and [sentence-transformers](https://www.sbert.net) embeddings
+- 🔗 **Cited answers** with links to the source files on GitHub
+- 🧵 **Follow-up questions**: the agent keeps the full conversation as context
+- 🗂️ **Chat history**: saved locally, reopened from the sidebar or by URL (`?chat=<id>`)
+- ⚡ **Streaming answers**, shown token by token
+- 📝 **Interaction logs**: one JSON file per answer in `logs/`, for later evaluation
+
+## Requirements
+
+- Python **3.15 or newer** (uv installs it for you)
+- [uv](https://docs.astral.sh/uv/)
+- A Claude Platform account, signed in with the [`ant` CLI](https://platform.claude.com/docs/en/manage-claude/authentication#sign-in-with-the-cli)
+- An internet connection (fetches the docs from GitHub and the embedding model from Hugging Face)
+
+## Installation
+
+```bash
+git clone <this-repo-url>
+cd app
+uv sync
+
+# Sign in to Claude (once per machine)
+brew install anthropics/tap/ant   # macOS; other platforms: see the docs link above
+ant auth login
+```
+
+The Anthropic SDK picks up the stored login automatically, so no API key is needed.
+
+<details>
+<summary>Without uv (pip)</summary>
+
+```bash
+python3.15 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Then run the commands below without the `uv run` prefix.
+</details>
+
+## Usage
+
+| Command | What it does |
+|---|---|
+| `uv run app` | Starts the Streamlit web chat (http://localhost:8501) |
+| `uv run console` | Starts the chat in the terminal (`stop`, `quit` or Ctrl-D to exit) |
+| `uv run search-eval [text\|vector\|hybrid\|all]` | Prints search results for a fixed set of test queries |
+
+Streamlit options are passed through:
+
+```bash
+uv run app --server.port 8502
+```
+
+Terminal example:
+
+```text
+$ uv run console
+Loading mediasoup documentation...
+Ask a question about mediasoup. Type "stop" or "quit" to exit.
+
+> When was the support of Node 18 dropped?
+```
+
+### Configuration
+
+| Setting | Where |
+|---|---|
+| Claude credentials (required) | `ant auth login` (an `ANTHROPIC_API_KEY` env var overrides it) |
+| LLM model | `DEFAULT_MODEL` in `src/app/mediasoup_agent.py` |
+| Source repo / branch | `REPO_*` constants in `src/app/mediasoup_agent.py` |
+| Embedding model | `MODEL_NAME` in `src/app/data/search_tools.py` |
+| UI theme | `.streamlit/config.toml` |
+
+### Project structure
+
+```text
+src/app/
+├── main.py, mediasoup_agent.py  # Terminal chat and the agent
+├── ui/       # Streamlit app
+├── data/     # Loading, chunking and searching the docs; chat storage
+├── logging/  # Interaction logs
+└── test/     # Manual search evaluation
+```
+
+## Tests
+
+There are no automated tests yet. Search quality is checked by hand:
+
+```bash
+uv run search-eval                # hybrid search (default)
+uv run search-eval text vector    # compare strategies
+uv run search-eval all
+```
+
+Look at the printed results and judge their relevance. Notes from earlier runs are in the docstring of `src/app/test/search_eval.py`.
+
+## Roadmap
+
+- [ ] Automated evaluation of answers, using the questions from `QuestionGenerator` and the logs in `logs/`
+- [ ] Index source code as well as Markdown (for questions such as how fuzzing is implemented)
+- [ ] Cache the downloaded docs and embeddings between runs
+
+## FAQ / Troubleshooting
+
+**The first start is slow.**
+On startup the app downloads the mediasoup repository and the embedding model, then embeds every section. Later questions are fast. The Streamlit app does this once per server process.
+
+**`Failed to download repository: <status>`**
+GitHub could not be reached, or the repo or branch name is wrong. Check your connection and the `REPO_*` constants.
+
+**Authentication error from Anthropic**
+Run `ant auth status` to see which credentials are in use, and `ant auth login` to sign in again. If an old `ANTHROPIC_API_KEY` is set in your shell, it overrides the CLI login, so unset it.
+
+**Where is my data stored?**
+Chats are saved in `conversations/` and interaction logs in `logs/`, both in the current working directory. Both may contain private questions, so both folders are git-ignored.
+
+## Contributing
+
+This is a one-off personal course project for learning purposes with little actual use, so outside contributions aren't expected or desired.
+
+## Credits
+
+- [AI Hero course](https://aishippinglabs.com/courses/aihero/) by AI Shipping Labs, which this project is built in (large parts of the codes are directly taken from it)
+- [mediasoup](https://mediasoup.org) by Versatica, whose documentation this assistant answers questions about
+- [pydantic-ai](https://ai.pydantic.dev), [Anthropic Claude](https://www.anthropic.com), [minsearch](https://github.com/alexeygrigorev/minsearch), [sentence-transformers](https://www.sbert.net), [Streamlit](https://streamlit.io)

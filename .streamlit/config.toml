@@ -1,0 +1,13 @@
+[theme]
+base = "dark"
+primaryColor = "#7c9cff"
+backgroundColor = "#0e1117"
+secondaryBackgroundColor = "#171c26"
+textColor = "#e6e9ef"
+linkColor = "#8ab4ff"
+borderColor = "#262d3a"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+
+[browser]
+gatherUsageStats = false

@@ -1,6 +1,6 @@
 """Generate realistic test questions from documentation and persist them.
 
-Typical use::
+Typical use:
 
     generator = QuestionGenerator()
     question_set = await generator.load_or_generate(

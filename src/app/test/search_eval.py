@@ -17,7 +17,7 @@ Observations so far (mediasoup docs):
   better with a semantic QA model. Clean results for questions, but it e.g.
   did not find the changelog entry for the dropped Node 18 support.
 * Hybrid search: contains the most relevant results, at the cost of also
-  containing far more noise.
+  containing far more noise. Currently preferred to make sure no information is missing.
 """
 
 import argparse

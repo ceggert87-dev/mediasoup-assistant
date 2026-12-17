@@ -104,11 +104,21 @@ src/app/
 ├── data/     # Loading, chunking and searching the docs; chat storage
 ├── logging/  # Interaction logs
 └── test/     # Manual search evaluation
+tests/        # Automated pytest tests
 ```
 
 ## Tests
 
-There are no automated tests yet. Search quality is checked by hand:
+Tests use [pytest](https://docs.pytest.org) and live in `tests/`, which mirrors `src/` (e.g. `src/app/data/data_loader.py` → `tests/app/data/test_data_loader.py`). Tests are grouped in one `Test<FunctionName>` class per function, with names like `test_<scenario>_<expected_result>`.
+
+Tests never call the Claude API: they swap the agent's model for pydantic-ai's [`TestModel` / `FunctionModel`](https://ai.pydantic.dev/testing/), and `tests/conftest.py` blocks real model requests.
+
+```bash
+uv run pytest                     # all tests
+uv run pytest -m "not network"    # skip tests that need internet access
+```
+
+Search quality is checked by hand:
 
 ```bash
 uv run search-eval                # hybrid search (default)

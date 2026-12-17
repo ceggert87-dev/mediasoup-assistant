@@ -40,7 +40,8 @@ def serializer(obj):
     return to_jsonable_python(obj, fallback=str)
 
 
-def log_interaction_to_file(agent, messages, source='user'):
+def log_interaction_to_file(agent, messages, source='user', log_dir=None):
+    """Write one interaction to ``log_dir`` (default: ``LOG_DIR``) and return the file path."""
     entry = log_entry(agent, messages, source)
 
     ts = entry['messages'][-1]['timestamp']
@@ -48,7 +49,9 @@ def log_interaction_to_file(agent, messages, source='user'):
     rand_hex = secrets.token_hex(3)
 
     filename = f"{agent.name}_{ts_str}_{rand_hex}.json"
-    filepath = LOG_DIR / filename
+    log_dir = Path(log_dir) if log_dir is not None else LOG_DIR
+    log_dir.mkdir(parents=True, exist_ok=True)
+    filepath = log_dir / filename
 
     with filepath.open("w", encoding="utf-8") as f_out:
         json.dump(entry, f_out, indent=2, default=serializer)

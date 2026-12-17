@@ -17,3 +17,6 @@ logs/
 
 # IDE settings
 .idea/
+
+# Evaluation questions, answers and judge results (cheap to regenerate)
+evaluations/

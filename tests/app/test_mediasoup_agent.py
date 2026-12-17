@@ -191,3 +191,12 @@ class TestMediasoupAgent:
             await _collect(agent.ask_stream("Is NACK supported?"))
 
         assert len(list(log_dir.iterdir())) == 1
+
+    async def test_custom_log_dir_receives_logs_instead_of_default(self, search, tmp_path, log_dir):
+        agent = MediasoupAgent(search, client=AsyncAnthropic(api_key="unused"), log_dir=tmp_path / "answers")
+
+        with agent.agent.override(model=_search_then_answer("nack", "Yes.")):
+            await agent.ask("Is NACK supported?")
+
+        assert len(list((tmp_path / "answers").iterdir())) == 1
+        assert list(log_dir.iterdir()) == []

@@ -1,13 +1,20 @@
 """Agent that answers questions about mediasoup using the documentation search."""
 
 from collections.abc import AsyncIterator, Callable, Sequence
+from pathlib import Path
 
 from anthropic import AsyncAnthropic
 from pydantic_ai import Agent
-from pydantic_ai.messages import ModelMessage, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta
+from pydantic_ai.messages import (
+    ModelMessage,
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+)
 from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.run import AgentRunResultEvent
 from pydantic_ai.providers.anthropic import AnthropicProvider
+from pydantic_ai.run import AgentRunResultEvent
 
 from app.data.data_loader import fetch_documentation_chunks
 from app.data.search_tools import RepositorySearch
@@ -35,7 +42,8 @@ packet structure, building commands or fuzzing for tests.
 Always search for relevant information in the documentation before answering.
 Make sure no information is omitted without warning the user about it, and always tell them the source of your information.
 The source should have the prefix "https://github.com/versatica/mediasoup/blob/v3/" so users can read it in their browser.
-If the first search doesn't give you enough information, try different search terms before giving up and giving an answer.
+If the first search doesn't give you enough information, try different search terms (at least 3 times) before giving an answer.
+Make sure to not unnecessarily repeat the same terms during your additional attempts and vary the wording.
 
 Make multiple searches if needed to provide comprehensive answers.
 """
@@ -50,6 +58,7 @@ class MediasoupAgent:
         model: Model name. Defaults to ``DEFAULT_MODEL``.
         name: Agent name, also used in the log file names.
         instructions: Agent instructions. Defaults to ``SYSTEM_PROMPT``.
+        log_dir: Folder for the interaction logs. Defaults to ``logs/``.
     """
 
     def __init__(
@@ -59,7 +68,10 @@ class MediasoupAgent:
         model: str = DEFAULT_MODEL,
         name: str = AGENT_NAME,
         instructions: str = SYSTEM_PROMPT,
+        log_dir: Path | None = None,
     ):
+        self.log_dir = log_dir
+
         def mediasoup_hybrid_search(query: str) -> list[dict]:
             """Search the mediasoup documentation.
 
@@ -89,7 +101,7 @@ class MediasoupAgent:
             The agent's answer.
         """
         result = await self.agent.run(user_prompt=prompt)
-        log_interaction_to_file(self.agent, result.new_messages(), source=source)
+        log_interaction_to_file(self.agent, result.new_messages(), source=source, log_dir=self.log_dir)
         return result.output
 
     async def ask_stream(
@@ -126,7 +138,9 @@ class MediasoupAgent:
                 elif isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
                     chunk = event.delta.content_delta
                 elif isinstance(event, AgentRunResultEvent):
-                    log_interaction_to_file(self.agent, event.result.new_messages(), source=source)
+                    log_interaction_to_file(
+                        self.agent, event.result.new_messages(), source=source, log_dir=self.log_dir
+                    )
                     if on_finish is not None:
                         on_finish(event.result.all_messages())
                     continue

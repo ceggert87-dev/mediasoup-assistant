@@ -80,3 +80,11 @@ class TestLogInteractionToFile:
         log_interaction_to_file(agent, messages)
 
         assert len(list(log_dir.iterdir())) == 2
+
+    def test_custom_log_dir_writes_there_and_creates_it(self, agent, messages, tmp_path, log_dir):
+        target = tmp_path / "nested" / "answers"
+
+        path = log_interaction_to_file(agent, messages, log_dir=target)
+
+        assert path.parent == target
+        assert list(log_dir.iterdir()) == []

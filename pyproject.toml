@@ -29,6 +29,7 @@ app = "app.ui.launcher:main"
 eval-answers = "app.evaluation.answer_questions:main"
 eval-judge = "app.evaluation.judge:main"
 eval-search = "app.evaluation.search_eval:main"
+eval-viewer = "app.evaluation.viewer:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]

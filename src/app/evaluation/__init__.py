@@ -9,3 +9,6 @@ from pathlib import Path
 
 # Generated questions and judge results, relative to where the commands are run.
 EVAL_DIR = Path("evaluations")
+
+# The agent's logged answers to evaluation questions, kept apart from chat logs in ``logs/``.
+ANSWERS_DIR = EVAL_DIR / "answers"

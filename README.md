@@ -26,7 +26,7 @@ This assistant does the searching for you:
 - 🧵 **Follow-up questions**: the agent keeps the full conversation as context
 - 🗂️ **Chat history**: saved locally, reopened from the sidebar or by URL (`?chat=<id>`)
 - ⚡ **Streaming answers**, shown token by token
-- 📝 **Interaction logs**: one JSON file per answer in `logs/`, for later evaluation
+- 📝 **Interaction logs**: one JSON file per answer in `logs/`
 
 ## Requirements
 
@@ -68,7 +68,7 @@ Then run the commands below without the `uv run` prefix.
 | `uv run app` | Starts the Streamlit web chat (http://localhost:8501) |
 | `uv run console` | Starts the chat in the terminal (`stop`, `quit` or Ctrl-D to exit) |
 
-For the evaluation commands (`eval-answers`, `eval-judge`, `eval-search`), see [Evaluation](#evaluation).
+For the evaluation commands (`eval-answers`, `eval-judge`, `eval-viewer`, `eval-search`), see [Evaluation](#evaluation).
 
 Streamlit options are passed through:
 
@@ -129,25 +129,32 @@ A separate step before improving the agent, kept in `src/app/evaluation/` and ne
 ```mermaid
 flowchart LR
     D[mediasoup docs] --> Q["1 · LLM generates questions<br>evaluations/questions.json"]
-    Q --> A["2 · Agent answers<br>logs/*.json"]
+    Q --> A["2 · Agent answers<br>evaluations/answers/"]
     A --> J["3 · LLM judge grades<br>evaluations/*.csv"]
+    J --> V["4 · Browse results<br>eval-viewer"]
 ```
 
 | Step | Command | Result |
 |---|---|---|
-| 1 + 2. Generate questions, let the agent answer | `uv run eval-answers` | Questions in `evaluations/questions.json` (generated once, then reused); one log per answer in `logs/`, marked `ai-generated` |
-| 3. Grade the answers | `uv run eval-judge` | `evaluations/<timestamp>.csv` with every check per answer, and `<timestamp>_summary.csv` with the averages |
+| 1 + 2. Generate questions, let the agent answer | `uv run eval-answers` | `evaluations/questions.json` (reused), `evaluations/answers/` |
+| 3. Grade the answers | `uv run eval-judge` | `evaluations/<timestamp>.csv` + `_summary.csv` |
+| 4. Browse the results | `uv run eval-viewer` | Streamlit page with pass rates per check; click to see why answers failed |
 
 Useful options:
 
 ```bash
-uv run eval-answers --limit 5         # try it out with only 5 questions
-uv run eval-answers --regenerate      # new set of questions
-uv run eval-answers --manual          # hand-written questions with known pitfalls instead
-uv run eval-judge --source manual     # grade the answers to those
+uv run eval-answers --limit 5                                # try it out with only 5 questions
+uv run eval-answers --regenerate-questions                   # new set of questions
+uv run eval-answers --clear-answers                          # delete earlier answers first (asks; -y skips the question)
+uv run eval-answers --regenerate-questions --clear-answers   # completely fresh round
+uv run eval-answers --manual                                 # hand-written questions with known pitfalls instead
+uv run eval-judge --source manual                            # grade the answers to those
 ```
 
-The judge (a stronger model than the agent's) checks each answer for: following and not breaking the instructions, relevance, clarity and correctness, citations, completeness, and use of the search tool. It also gives a total score from 0.0 to 1.0 that rewards concise answers. To compare agent versions, change `AGENT_NAME` in `src/app/mediasoup_agent.py` with each change, since the judge only grades logs of the current name.
+![Streamlit Evaluation UI](docs/eval-screenshot.png)
+
+> [!NOTE]
+> The judge grades **all** logged answers of the current `AGENT_NAME`, including earlier runs. Use `--clear-answers` to start fresh, or bump `AGENT_NAME` when comparing agent versions. The checklist is in `src/app/evaluation/judge.py`.
 
 **Search quality** is checked by hand, without an LLM:
 
@@ -176,7 +183,7 @@ GitHub could not be reached, or the repo or branch name is wrong. Check your con
 Run `ant auth status` to see which credentials are in use, and `ant auth login` to sign in again. If an old `ANTHROPIC_API_KEY` is set in your shell, it overrides the CLI login, so unset it.
 
 **Where is my data stored?**
-Chats are saved in `conversations/` and interaction logs in `logs/`, both in the current working directory. Both may contain private questions, so both folders are git-ignored. Evaluation questions and results are saved in `evaluations/`.
+Chats are saved in `conversations/` and interaction logs in `logs/`, both in the current working directory. Both may contain private questions, so both folders are git-ignored. Evaluation questions, answers and judge results are saved in `evaluations/`, separate from chat logs. It's git-ignored too, since a new evaluation run is cheap.
 
 ## Contributing
 

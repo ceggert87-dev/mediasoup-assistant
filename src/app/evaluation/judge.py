@@ -27,8 +27,8 @@ from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.settings import ModelSettings
 from tqdm import tqdm
 
+from app import evaluation
 from app.evaluation import EVAL_DIR
-from app.logging import file_logging
 from app.mediasoup_agent import AGENT_NAME
 
 JUDGE_MODEL = "claude-sonnet-5-5"
@@ -48,6 +48,8 @@ Checklist:
 - answer_citations: The response includes proper citations or sources when required
 - completeness: The response is complete and covers all key aspects of the request, including important remarks that were not asked directly, but are essential
 - tool_call_search: Is the search tool invoked?
+
+For all criteria, be aware that the agent cannot look into the code and do not judge not doing this negatively.
 
 Output true/false for each check and provide a short explanation for your judgment.
 Additionally, create a total score from 0.0 (worst) to 1.0 (best) for the answer, which is based on:
@@ -231,9 +233,9 @@ def save_results(df_evals: pd.DataFrame, eval_dir: Path = EVAL_DIR) -> tuple[Pat
 
 
 async def run(args: argparse.Namespace) -> None:
-    eval_set = load_eval_set(file_logging.LOG_DIR, source=args.source)
+    eval_set = load_eval_set(evaluation.ANSWERS_DIR, source=args.source)
     if not eval_set:
-        print(f"No logs from {AGENT_NAME} with source '{args.source}' found in {file_logging.LOG_DIR}/.")
+        print(f"No logs from {AGENT_NAME} with source '{args.source}' found in {evaluation.ANSWERS_DIR}/.")
         return
 
     eval_agent = create_eval_agent()

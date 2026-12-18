@@ -1,7 +1,8 @@
 """Tests for ``app.data.search_tools``.
 
 The Hugging Face embedding model is never downloaded: ``SentenceTransformer`` is
-replaced by ``FakeEmbedder`` for every test in this file. Ranking quality with
+replaced by ``FakeEmbedder`` for every test in this file. Cached embeddings go
+to the temporary ``cache_dir`` from ``tests/conftest.py``. Ranking quality with
 the real model is checked by hand with ``uv run eval-search``, so these tests
 only cover this module's own logic: when the model is loaded, and how hybrid
 search merges results.
@@ -16,6 +17,7 @@ import numpy as np
 import pytest
 
 from app.data import search_tools
+from app.data.cache import Cache
 from app.data.search_tools import RepositorySearch
 
 
@@ -97,6 +99,34 @@ class TestRepositorySearch:
         [model] = FakeEmbedder.instances
         chunk_texts = [chunk["section"] for chunk in CHUNKS]
         assert sorted(model.encoded_texts) == sorted([*chunk_texts, "rust", "node"])
+
+    # ----- Caching the chunk embeddings -----
+
+    def test_cached_embeddings_are_reused_by_new_search(self, cache_dir):
+        RepositorySearch(CHUNKS, cache=Cache(cache_dir)).vector_search("rust")
+        FakeEmbedder.instances = []
+
+        RepositorySearch(CHUNKS, cache=Cache(cache_dir)).vector_search("node")
+
+        [model] = FakeEmbedder.instances
+        assert model.encoded_texts == ["node"]  # only the query, no chunk
+
+    @pytest.mark.parametrize(
+        ("chunks", "model_name"),
+        [
+            ([RUST, NODE, {**RTCP, "section": "changed text"}], search_tools.MODEL_NAME),
+            (CHUNKS, "other/model"),
+        ],
+        ids=["changed_chunk", "other_model"],
+    )
+    def test_changed_chunks_or_model_embed_chunks_again(self, cache_dir, chunks, model_name):
+        RepositorySearch(CHUNKS, cache=Cache(cache_dir)).vector_search("rust")
+        FakeEmbedder.instances = []
+
+        RepositorySearch(chunks, model_name=model_name, cache=Cache(cache_dir)).vector_search("rust")
+
+        [model] = FakeEmbedder.instances
+        assert sorted(model.encoded_texts) == sorted([*(c["section"] for c in chunks), "rust"])
 
     # ----- hybrid_search: merging rules -----
     # These tests replace text_search and vector_search with fixed results, so they

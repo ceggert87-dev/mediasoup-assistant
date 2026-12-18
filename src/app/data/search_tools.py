@@ -5,10 +5,14 @@ Each chunk is a dict with at least a ``section`` key holding the text to
 search. Any other keys (title, url, ...) are carried through to the results.
 """
 
+import hashlib
 from functools import cached_property
+
 import numpy as np
 from minsearch import Index, VectorSearch  # adjust to your actual imports
 from sentence_transformers import SentenceTransformer
+
+from app.data.cache import Cache
 
 # The sentence transformer to be used
 MODEL_NAME = "sentence-transformers/multi-qa-mpnet-base-cos-v1"
@@ -21,6 +25,8 @@ class RepositorySearch:
         chunks: List of dicts, each containing a "section" text field.
         model_name: Name of the sentence-transformers model used for
             vector search. Defaults to ``MODEL_NAME``.
+        cache: If given, the chunk embeddings are stored there and reused by
+            later runs with the same model and chunks.
 
     Attributes:
         chunks: The chunks passed at construction time.
@@ -32,9 +38,10 @@ class RepositorySearch:
     model_name: str
     text_index: Index
 
-    def __init__(self, chunks, model_name=MODEL_NAME):
+    def __init__(self, chunks, model_name=MODEL_NAME, cache: Cache | None = None):
         self.chunks = chunks
         self.model_name = model_name
+        self.cache = cache
         self._build_text_index()
 
     # ----- Setup -----
@@ -49,19 +56,38 @@ class RepositorySearch:
         """Load the embedding model on first access, then reuse it."""
         return SentenceTransformer(self.model_name)
 
-    @cached_property
-    def vector_index(self):
-        """Embed all chunks and build the vector index on first access.
+    @property
+    def embeddings_cache_key(self):
+        """Cache file name for the embeddings of exactly these chunks with this model.
 
-        This is the slowest step (one model call per chunk), so it only
-        runs once, when the first vector or hybrid search is made.
+        Any change to the model or a chunk's text gives a new key, so stale
+        embeddings are never reused.
         """
-        embeddings = np.array(
+        digest = hashlib.sha256(self.model_name.encode())
+        for chunk in self.chunks:
+            digest.update(b"\0" + chunk["section"].encode())
+        return f"embeddings-{digest.hexdigest()[:16]}.npy"
+
+    def _embed_chunks(self):
+        return np.array(
             [
                 self.embedding_model.encode(chunk["section"])
                 for chunk in self.chunks
             ]
         )
+
+    @cached_property
+    def vector_index(self):
+        """Embed all chunks and build the vector index on first access.
+
+        This is the slowest step (one model call per chunk), so it only
+        runs once, when the first vector or hybrid search is made. With a
+        cache, the embeddings of an earlier run are loaded instead.
+        """
+        if self.cache is None:
+            embeddings = self._embed_chunks()
+        else:
+            embeddings = self.cache.get_or_create_array(self.embeddings_cache_key, self._embed_chunks)
         index = VectorSearch()
         index.fit(embeddings, self.chunks)
         return index

@@ -1,7 +1,8 @@
 """Tests for ``app.data.data_loader``.
 
 Downloads are faked with an in-memory zip, except for one ``network`` test that
-fetches the real mediasoup docs.
+fetches the real mediasoup docs. Cached zips go to the temporary ``cache_dir``
+from ``tests/conftest.py``.
 
 Tests are grouped in one class per function under test. Test names follow
 ``test_<scenario>_<expected_result>``.
@@ -13,7 +14,8 @@ import zipfile
 import pytest
 
 from app.data import data_loader
-from app.data.data_loader import _split_markdown_by_level, fetch_documentation_chunks
+from app.data.cache import Cache
+from app.data.data_loader import _split_markdown_by_level, download_repo_zip, fetch_documentation_chunks
 
 
 class FakeResponse:
@@ -33,17 +35,48 @@ def _zip_of(files: dict[str, bytes]) -> bytes:
 
 @pytest.fixture
 def fake_download(monkeypatch):
-    """Replace the GitHub download with a zip of the given files."""
+    """Replace the GitHub download with a zip of the given files; returns the list of requested URLs."""
 
-    def _install(files: dict[str, bytes] | None = None, status_code: int = 200):
+    def _install(files: dict[str, bytes] | None = None, status_code: int = 200) -> list[str]:
         response = FakeResponse(status_code, _zip_of(files or {}))
-        monkeypatch.setattr(data_loader.requests, "get", lambda url: response)
+        requested_urls: list[str] = []
+
+        def fake_get(url):
+            requested_urls.append(url)
+            return response
+
+        monkeypatch.setattr(data_loader.requests, "get", fake_get)
+        return requested_urls
 
     return _install
 
 
+@pytest.fixture
+def cache(cache_dir) -> Cache:
+    return Cache(cache_dir)
+
+
 def _first_lines(sections: list[str]) -> list[str]:
     return [section.splitlines()[0] for section in sections]
+
+
+class TestDownloadRepoZip:
+    def test_cached_zip_is_not_downloaded_again(self, fake_download, cache):
+        requested_urls = fake_download({"a.md": b"A"})
+
+        first = download_repo_zip("owner", "repo", "main", cache=cache)
+        second = download_repo_zip("owner", "repo", "main", cache=cache)
+
+        assert first == second
+        assert requested_urls == ["https://codeload.github.com/owner/repo/zip/refs/heads/main"]
+
+    def test_different_branches_are_cached_separately(self, fake_download, cache):
+        requested_urls = fake_download({"a.md": b"A"})
+
+        download_repo_zip("owner", "repo", "main", cache=cache)
+        download_repo_zip("owner", "repo", "v3", cache=cache)
+
+        assert len(requested_urls) == 2
 
 
 class TestFetchDocumentationChunks:

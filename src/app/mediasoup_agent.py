@@ -16,7 +16,8 @@ from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.run import AgentRunResultEvent
 
-from app.data.data_loader import fetch_documentation_chunks
+from app.data.cache import Cache
+from app.data.data_loader import download_repo_zip, fetch_documentation_chunks, read_repo_markdowns
 from app.data.search_tools import RepositorySearch
 from app.logging.file_logging import log_interaction_to_file
 
@@ -29,9 +30,26 @@ REPO_NAME = "mediasoup"
 REPO_BRANCH = "v3"
 
 
-def load_mediasoup_search() -> RepositorySearch:
-    """Download the mediasoup docs and build a search index over them."""
-    return RepositorySearch(fetch_documentation_chunks(REPO_OWNER, REPO_NAME, REPO_BRANCH))
+def refresh_mediasoup_docs(cache: Cache | None = None) -> None:
+    """Download the mediasoup docs again, replacing the cached copy."""
+    download_repo_zip(REPO_OWNER, REPO_NAME, REPO_BRANCH, cache=cache or Cache(), refresh=True)
+
+
+def load_mediasoup_documents(cache: Cache | None = None) -> list[dict]:
+    """Every Markdown file of the mediasoup docs (downloaded only if not cached yet)."""
+    return read_repo_markdowns(REPO_OWNER, REPO_NAME, REPO_BRANCH, cache=cache or Cache())
+
+
+def load_mediasoup_search(cache: Cache | None = None) -> RepositorySearch:
+    """Build a search index over the mediasoup docs.
+
+    The docs and their embeddings are downloaded and computed only once and then
+    read from ``cache`` (default: ``.cache/``); see ``refresh_mediasoup_docs``.
+    """
+    cache = cache or Cache()
+    chunks = fetch_documentation_chunks(REPO_OWNER, REPO_NAME, REPO_BRANCH, cache=cache)
+    return RepositorySearch(chunks, cache=cache)
+
 
 SYSTEM_PROMPT = """
 You are a helpful assistant for software developers using mediasoup from versatica.
@@ -62,13 +80,13 @@ class MediasoupAgent:
     """
 
     def __init__(
-        self,
-        search: RepositorySearch,
-        client: AsyncAnthropic | None = None,
-        model: str = DEFAULT_MODEL,
-        name: str = AGENT_NAME,
-        instructions: str = SYSTEM_PROMPT,
-        log_dir: Path | None = None,
+            self,
+            search: RepositorySearch,
+            client: AsyncAnthropic | None = None,
+            model: str = DEFAULT_MODEL,
+            name: str = AGENT_NAME,
+            instructions: str = SYSTEM_PROMPT,
+            log_dir: Path | None = None,
     ):
         self.log_dir = log_dir
 
@@ -105,11 +123,11 @@ class MediasoupAgent:
         return result.output
 
     async def ask_stream(
-        self,
-        prompt: str,
-        source: str = "user",
-        message_history: Sequence[ModelMessage] | None = None,
-        on_finish: Callable[[list[ModelMessage]], None] | None = None,
+            self,
+            prompt: str,
+            source: str = "user",
+            message_history: Sequence[ModelMessage] | None = None,
+            on_finish: Callable[[list[ModelMessage]], None] | None = None,
     ) -> AsyncIterator[str]:
         """Answer ``prompt``, yielding the text as the model generates it.
 
@@ -129,7 +147,7 @@ class MediasoupAgent:
         """
         text_emitted = False
         async with self.agent.run_stream_events(
-            user_prompt=prompt, message_history=message_history
+                user_prompt=prompt, message_history=message_history
         ) as events:
             async for event in events:
                 if isinstance(event, PartStartEvent) and isinstance(event.part, TextPart):

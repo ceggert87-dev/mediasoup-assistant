@@ -1,17 +1,22 @@
 """Interactive command line chat with the mediasoup agent.
 
 Run it with ``uv run console``. Type a question to get an answer; type ``stop``
-or ``quit`` (or press Ctrl-D / Ctrl-C) to exit.
+or ``quit`` (or press Ctrl-D / Ctrl-C) to exit. The docs are cached in ``.cache/``;
+``uv run console --refresh-docs`` downloads them again first.
 """
 
+import argparse
 import asyncio
 
-from app.mediasoup_agent import MediasoupAgent, load_mediasoup_search
+from app.mediasoup_agent import MediasoupAgent, load_mediasoup_search, refresh_mediasoup_docs
 
 EXIT_COMMANDS = {"stop", "quit"}
 
 
-async def chat() -> None:
+async def chat(refresh_docs: bool = False) -> None:
+    if refresh_docs:
+        print("Downloading the latest mediasoup documentation...")
+        refresh_mediasoup_docs()
     print("Loading mediasoup documentation...")
     search = load_mediasoup_search()
     agent = MediasoupAgent(search)
@@ -33,9 +38,15 @@ async def chat() -> None:
         print(f"\n{answer}\n")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--refresh-docs", action="store_true", help="download the docs again instead of using the cached copy"
+    )
+    args = parser.parse_args(argv)
+
     try:
-        asyncio.run(chat())
+        asyncio.run(chat(refresh_docs=args.refresh_docs))
     except KeyboardInterrupt:
         print()
 

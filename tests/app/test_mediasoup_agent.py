@@ -5,11 +5,16 @@ behaves like Claude in the app — it first calls the search tool, then answers 
 text. The search is a fake that records its queries. Log files go to the
 temporary ``log_dir`` from ``tests/conftest.py``.
 
+The doc loaders are tested with a faked GitHub download; cached files go to the
+temporary ``cache_dir`` from ``tests/conftest.py``.
+
 Tests are grouped in one class per class under test. Test names follow
 ``test_<scenario>_<expected_result>``.
 """
 
+import io
 import json
+import zipfile
 
 import pytest
 from anthropic import AsyncAnthropic
@@ -22,7 +27,13 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from app.mediasoup_agent import SYSTEM_PROMPT, MediasoupAgent
+from app.data import data_loader
+from app.mediasoup_agent import (
+    SYSTEM_PROMPT,
+    MediasoupAgent,
+    load_mediasoup_search,
+    refresh_mediasoup_docs,
+)
 
 SEARCH_TOOL = "mediasoup_hybrid_search"
 SEARCH_RESULT = [{"filename": "doc/RTCP.md", "section": "NACK is supported."}]
@@ -200,3 +211,54 @@ class TestMediasoupAgent:
 
         assert len(list((tmp_path / "answers").iterdir())) == 1
         assert list(log_dir.iterdir()) == []
+
+
+# ----- Loading the docs through the cache -----
+
+
+class FakeGitHub:
+    """Replaces ``requests.get`` in the data loader: serves a zip with one Markdown file."""
+
+    def __init__(self, monkeypatch):
+        self.downloads = 0
+        self.markdown = "# Docs\n\nfirst version"
+        monkeypatch.setattr(data_loader.requests, "get", self.get)
+
+    def get(self, url):
+        self.downloads += 1
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zf:
+            zf.writestr("mediasoup-v3/README.md", self.markdown)
+        return type("Response", (), {"status_code": 200, "content": buffer.getvalue()})()
+
+
+@pytest.fixture
+def github(monkeypatch) -> FakeGitHub:
+    return FakeGitHub(monkeypatch)
+
+
+def _sections(search) -> list[str]:
+    return [chunk["section"] for chunk in search.chunks]
+
+
+class TestLoadMediasoupSearch:
+    def test_second_load_uses_cached_docs(self, github):
+        load_mediasoup_search()
+        github.markdown = "# Docs\n\nsecond version"
+
+        search = load_mediasoup_search()
+
+        assert github.downloads == 1
+        assert _sections(search) == ["# Docs\n\nfirst version"]
+
+
+class TestRefreshMediasoupDocs:
+    def test_refresh_makes_next_load_use_new_docs(self, github):
+        load_mediasoup_search()
+        github.markdown = "# Docs\n\nsecond version"
+
+        refresh_mediasoup_docs()
+        search = load_mediasoup_search()
+
+        assert github.downloads == 2
+        assert _sections(search) == ["# Docs\n\nsecond version"]

@@ -20,3 +20,6 @@ logs/
 
 # Evaluation questions, answers and judge results (cheap to regenerate)
 evaluations/
+
+# Downloaded docs and their embeddings (rebuilt automatically when missing)
+.cache/

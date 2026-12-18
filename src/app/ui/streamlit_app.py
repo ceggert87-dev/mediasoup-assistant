@@ -19,6 +19,7 @@ from app.mediasoup_agent import (
     REPO_OWNER,
     MediasoupAgent,
     load_mediasoup_search,
+    refresh_mediasoup_docs,
 )
 
 CONVERSATIONS_DIR = Path("conversations")
@@ -28,9 +29,23 @@ CHAT_PARAM = "chat"  # URL query parameter holding the open conversation's id
 def get_search() -> RepositorySearch:
     """Build the search index once per server process and share it between sessions."""
     search = load_mediasoup_search()
-    _ = search.vector_index  # build the embeddings now, not on the first question
-    # (assigned so Streamlit's "magic" doesn't render the bare expression)
+    # Load the model and the (cached) embeddings now, not on the first question.
+    # (assigned so Streamlit's "magic" doesn't render the bare expressions)
+    _ = search.embedding_model
+    _ = search.vector_index
     return search
+
+
+def refresh_docs() -> None:
+    """Download the docs again and rebuild the shared search index for all sessions."""
+    try:
+        with st.spinner("Downloading the latest mediasoup documentation..."):
+            refresh_mediasoup_docs()
+    except Exception as error:  # keep the cached docs and the running index
+        st.error(f"Could not refresh the documentation: {error}")
+        return
+    get_search.clear()
+    st.toast("Documentation refreshed.", icon="🔄")
 
 
 @st.cache_resource
@@ -100,6 +115,15 @@ def render_sidebar(conversation: Conversation) -> None:
             if st.button("Delete this chat", icon="🗑️", width="stretch"):
                 get_store().delete(conversation.id)
                 open_conversation(None)
+
+        st.divider()
+        if st.button(
+            "Refresh docs",
+            icon="🔄",
+            width="stretch",
+            help="Download the latest documentation instead of using the cached copy.",
+        ):
+            refresh_docs()
 
 
 def render_welcome():

@@ -13,6 +13,7 @@ Run it with::
     uv run eval-answers --manual         # the hand-written questions below
     uv run eval-answers --limit 5        # only the first 5 questions
     uv run eval-answers --clear-answers          # delete earlier answers first, so the judge only grades new ones
+    uv run eval-answers --refresh-docs           # download the docs again instead of using the cached copy
 
 The judge grades every logged answer of the agent, so without ``--clear-answers`` answers
 from earlier runs are graded again. ``--clear-answers`` only deletes this agent's answers
@@ -26,17 +27,15 @@ from pathlib import Path
 from tqdm import tqdm
 
 from app import evaluation
-from app.data.data_loader import read_repo_markdowns
 from app.evaluation import EVAL_DIR
 from app.evaluation.judge import load_eval_set
 from app.evaluation.question_generator import QuestionGenerator
 from app.mediasoup_agent import (
     AGENT_NAME,
-    REPO_BRANCH,
-    REPO_NAME,
-    REPO_OWNER,
     MediasoupAgent,
+    load_mediasoup_documents,
     load_mediasoup_search,
+    refresh_mediasoup_docs,
 )
 
 QUESTIONS_FILE = EVAL_DIR / "questions.json"
@@ -57,7 +56,7 @@ MANUAL_QUESTIONS = [
 
 def load_documents() -> list[str]:
     """The full text of every Markdown file in the mediasoup repository."""
-    return [doc["content"] for doc in read_repo_markdowns(REPO_OWNER, REPO_NAME, REPO_BRANCH)]
+    return [doc["content"] for doc in load_mediasoup_documents()]
 
 
 def find_logged_answers(source: str, answers_dir: Path | None = None) -> list[Path]:
@@ -98,6 +97,11 @@ async def answer_questions(questions: list[str], source: str) -> None:
 
 
 async def run(args: argparse.Namespace) -> None:
+    if args.refresh_docs:
+        # Once up front: question generation and the agent then share the fresh copy.
+        print("Downloading the latest mediasoup documentation...")
+        refresh_mediasoup_docs()
+
     if args.clear_answers:
         clear_answers("manual" if args.manual else "ai-generated", assume_yes=args.yes)
 
@@ -124,6 +128,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--limit", type=int, help="answer only the first N questions")
     parser.add_argument(
         "--clear-answers", action="store_true", help="delete earlier logged answers first (the judge grades all of them)"
+    )
+    parser.add_argument(
+        "--refresh-docs", action="store_true", help="download the docs again instead of using the cached copy"
     )
     parser.add_argument("-y", "--yes", action="store_true", help="with --clear-answers: don't ask for confirmation")
     asyncio.run(run(parser.parse_args(argv)))

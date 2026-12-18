@@ -6,6 +6,7 @@ their quality. Run it with::
     uv run eval-search                  # hybrid search (default)
     uv run eval-search text vector      # one or more specific strategies
     uv run eval-search all
+    uv run eval-search --refresh-docs   # download the docs again instead of using the cached copy
 
 Observations so far (mediasoup docs):
 
@@ -23,6 +24,7 @@ Observations so far (mediasoup docs):
 import argparse
 from collections.abc import Callable, Iterable
 
+from app.data.cache import Cache
 from app.data.data_loader import fetch_documentation_chunks
 from app.data.search_tools import RepositorySearch
 
@@ -57,12 +59,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--owner", default="versatica")
     parser.add_argument("--repo", default="mediasoup")
     parser.add_argument("--branch", default="v3")
+    parser.add_argument(
+        "--refresh-docs", action="store_true", help="download the docs again instead of using the cached copy"
+    )
     args = parser.parse_args(argv)
 
     strategies = STRATEGIES if "all" in args.strategies else args.strategies
 
-    chunks = fetch_documentation_chunks(args.owner, args.repo, args.branch)
-    search = RepositorySearch(chunks)
+    cache = Cache()
+    chunks = fetch_documentation_chunks(args.owner, args.repo, args.branch, cache=cache, refresh=args.refresh_docs)
+    search = RepositorySearch(chunks, cache=cache)
 
     for name in strategies:
         print(f"\n--- {name} search ---\n")

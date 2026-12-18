@@ -27,13 +27,14 @@ This assistant does the searching for you:
 - 🗂️ **Chat history**: saved locally, reopened from the sidebar or by URL (`?chat=<id>`)
 - ⚡ **Streaming answers**, shown token by token
 - 📝 **Interaction logs**: one JSON file per answer in `logs/`
+- 💾 **Local cache**: the docs and their embeddings are downloaded and computed once, then reused from `.cache/`
 
 ## Requirements
 
 - Python **3.15 or newer** (uv installs it for you)
 - [uv](https://docs.astral.sh/uv/)
 - A Claude Platform account, signed in with the [`ant` CLI](https://platform.claude.com/docs/en/manage-claude/authentication#sign-in-with-the-cli)
-- An internet connection (fetches the docs from GitHub and the embedding model from Hugging Face)
+- An internet connection on the first run (fetches the docs from GitHub and the embedding model from Hugging Face; both are cached afterwards)
 
 ## Installation
 
@@ -70,6 +71,17 @@ Then run the commands below without the `uv run` prefix.
 
 For the evaluation commands (`eval-answers`, `eval-judge`, `eval-viewer`, `eval-search`), see [Evaluation](#evaluation).
 
+### Documentation cache
+
+The first run downloads the mediasoup docs and embeds them; both are stored in `.cache/` and reused by every later run. The docs are **only downloaded again when you ask for it**:
+
+| Where | How |
+|---|---|
+| Web chat | **Refresh docs** button in the sidebar |
+| `console`, `eval-answers`, `eval-search` | `--refresh-docs` flag, e.g. `uv run console --refresh-docs` |
+
+Embeddings never need a manual refresh: they are stored per embedding model and doc content, so new docs or a different `MODEL_NAME` are embedded again automatically. If a refresh fails (e.g. offline), the cached copy is kept. To start over, delete `.cache/`.
+
 Streamlit options are passed through:
 
 ```bash
@@ -94,6 +106,7 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 | LLM model | `DEFAULT_MODEL` in `src/app/mediasoup_agent.py` |
 | Source repo / branch | `REPO_*` constants in `src/app/mediasoup_agent.py` |
 | Embedding model | `MODEL_NAME` in `src/app/data/search_tools.py` |
+| Cache folder | `CACHE_DIR` in `src/app/data/cache.py` |
 | Judge model | `JUDGE_MODEL` in `src/app/evaluation/judge.py` |
 | UI theme | `.streamlit/config.toml` |
 
@@ -103,7 +116,7 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 src/app/
 ├── main.py, mediasoup_agent.py  # Terminal chat and the agent
 ├── ui/       # Streamlit app
-├── data/     # Loading, chunking and searching the docs; chat storage
+├── data/     # Loading, caching, chunking and searching the docs; chat storage
 ├── logging/  # Interaction logs
 └── evaluation/  # Offline evaluation of the agent (not used by the app)
 tests/        # Automated pytest tests
@@ -148,6 +161,7 @@ uv run eval-answers --regenerate-questions                   # new set of questi
 uv run eval-answers --clear-answers                          # delete earlier answers first (asks; -y skips the question)
 uv run eval-answers --regenerate-questions --clear-answers   # completely fresh round
 uv run eval-answers --manual                                 # hand-written questions with known pitfalls instead
+uv run eval-answers --refresh-docs                           # download the latest docs before answering
 uv run eval-judge --source manual                            # grade the answers to those
 ```
 

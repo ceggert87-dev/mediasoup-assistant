@@ -8,9 +8,44 @@ import io
 import frontmatter
 import re
 
+from app.data.cache import Cache
 
 
-def read_repo_markdowns(repo_owner, repo_name, branch="main"):
+def repo_cache_key(repo_owner, repo_name, branch):
+    """Name of the cached zip of a repository branch (branch names may contain ``/``)."""
+    return f"{repo_owner}-{repo_name}-{branch}.zip".replace("/", "_")
+
+
+def download_repo_zip(repo_owner, repo_name, branch="main", cache: Cache | None = None, refresh=False):
+    """
+    Download a GitHub repository branch as a zip file.
+
+    Args:
+        repo_owner: GitHub username or organization
+        repo_name: Repository name
+        branch: The name of the branch to use
+        cache: If given, the zip is stored there and later calls read it from
+            disk instead of downloading it again.
+        refresh: Download again even if the zip is cached, replacing the cached copy.
+
+    Returns:
+        The zip file's content
+    """
+    def download():
+        prefix = 'https://codeload.github.com'
+        url = f'{prefix}/{repo_owner}/{repo_name}/zip/refs/heads/{branch}'
+        resp = requests.get(url)
+
+        if resp.status_code != 200:
+            raise Exception(f"Failed to download repository: {resp.status_code}")
+        return resp.content
+
+    if cache is None:
+        return download()
+    return cache.get_or_create(repo_cache_key(repo_owner, repo_name, branch), download, refresh=refresh)
+
+
+def read_repo_markdowns(repo_owner, repo_name, branch="main", cache: Cache | None = None, refresh=False):
     """
     Download and parse all markdown files from a GitHub repository.
 
@@ -18,19 +53,16 @@ def read_repo_markdowns(repo_owner, repo_name, branch="main"):
         repo_owner: GitHub username or organization
         repo_name: Repository name
         branch: The name of the branch to use
+        cache: Optional cache for the downloaded zip, see ``download_repo_zip``
+        refresh: Download again even if the zip is cached
 
     Returns:
         List of dictionaries containing file content and metadata
     """
-    prefix = 'https://codeload.github.com'
-    url = f'{prefix}/{repo_owner}/{repo_name}/zip/refs/heads/{branch}'
-    resp = requests.get(url)
-
-    if resp.status_code != 200:
-        raise Exception(f"Failed to download repository: {resp.status_code}")
+    zip_content = download_repo_zip(repo_owner, repo_name, branch, cache=cache, refresh=refresh)
 
     repository_data = []
-    zf = zipfile.ZipFile(io.BytesIO(resp.content))
+    zf = zipfile.ZipFile(io.BytesIO(zip_content))
 
     for file_info in zf.infolist():
         filename = file_info.filename
@@ -86,16 +118,18 @@ def _split_markdown_by_level(text, level=2, min_level=1):
     stripped = text.strip()
     return [stripped] if stripped else []
 
-def fetch_documentation_chunks(repo_owner, repo_name, branch="main"):
+def fetch_documentation_chunks(repo_owner, repo_name, branch="main", cache: Cache | None = None, refresh=False):
     """
     Download and parse all Markdown files from a GitHub repository, returning them in separated chunks for easy access.
     :param repo_owner: Owner of the GitHub repository, e.g. "versatica"
     :param repo_name: Project of interest, e.g. "mediasoup"
     :param branch: The branch to fetch, e.g. "main"
+    :param cache: Optional cache for the downloaded zip, see ``download_repo_zip``
+    :param refresh: Download again even if the zip is cached
     :return: The documentation of the repository, separated into chunks including meta information
     like 'filename' and the content in 'section'.
     """
-    docs = read_repo_markdowns(repo_owner, repo_name, branch)
+    docs = read_repo_markdowns(repo_owner, repo_name, branch, cache=cache, refresh=refresh)
 
     chunks = []
     for doc in docs:

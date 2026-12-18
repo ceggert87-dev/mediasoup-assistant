@@ -62,29 +62,58 @@ def read_repo_markdowns(repo_owner, repo_name, branch="main", cache: Cache | Non
     zip_content = download_repo_zip(repo_owner, repo_name, branch, cache=cache, refresh=refresh)
 
     repository_data = []
-    zf = zipfile.ZipFile(io.BytesIO(zip_content))
-
-    for file_info in zf.infolist():
-        filename = file_info.filename
-        filename_lower = filename.lower()
-
-        if not (filename_lower.endswith('.md')
-            or filename_lower.endswith('.mdx')):
-            continue
-
+    for filename, content in _read_zip_text_files(zip_content, _is_markdown):
         try:
-            with zf.open(file_info) as f_in:
-                content = f_in.read().decode('utf-8', errors='ignore')
-                post = frontmatter.loads(content)
-                data = post.to_dict()
-                data['filename'] = filename
-                repository_data.append(data)
+            data = frontmatter.loads(content).to_dict()
         except Exception as e:
             print(f"Error processing {filename}: {e}")
             continue
+        data['filename'] = filename
+        repository_data.append(data)
 
-    zf.close()
     return repository_data
+
+
+def read_repo_files(repo_owner, repo_name, branch="main", include=lambda path: True, cache: Cache | None = None):
+    """
+    Download a GitHub repository and return the text of the files ``include`` selects.
+
+    Args:
+        repo_owner: GitHub username or organization
+        repo_name: Repository name
+        branch: The name of the branch to use
+        include: Called with each file's path in the repository (e.g.
+            ``"src/main.cpp"``); only files it returns True for are read.
+        cache: Optional cache for the downloaded zip, see ``download_repo_zip``
+
+    Returns:
+        ``{path in the repository: file content}``
+    """
+    zip_content = download_repo_zip(repo_owner, repo_name, branch, cache=cache)
+    # GitHub puts every file under a "<repo>-<branch>/" folder, which is not part of the repository path.
+    return {
+        path: content
+        for zip_name, content in _read_zip_text_files(zip_content, lambda name: include(_repo_path(name)))
+        if (path := _repo_path(zip_name))
+    }
+
+
+def _repo_path(zip_name):
+    return zip_name.split('/', 1)[1] if '/' in zip_name else ''
+
+
+def _is_markdown(filename):
+    return filename.lower().endswith(('.md', '.mdx'))
+
+
+def _read_zip_text_files(zip_content, include):
+    """Yield ``(name, text)`` for every file in the zip whose name ``include`` accepts."""
+    with zipfile.ZipFile(io.BytesIO(zip_content)) as zf:
+        for file_info in zf.infolist():
+            if file_info.is_dir() or not include(file_info.filename):
+                continue
+            with zf.open(file_info) as f_in:
+                yield file_info.filename, f_in.read().decode('utf-8', errors='ignore')
 
 # Taken from the AI Shipping Labs course, adjusted for more stable fallbacks
 def _split_markdown_by_level(text, level=2, min_level=1):

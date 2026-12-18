@@ -13,12 +13,14 @@ from pydantic_ai.messages import ModelMessage
 
 from app.data.conversation_store import Conversation, ConversationStore
 from app.data.search_tools import RepositorySearch
+from app.data.source_code import SourceCode
 from app.mediasoup_agent import (
     REPO_BRANCH,
     REPO_NAME,
     REPO_OWNER,
     MediasoupAgent,
     load_mediasoup_search,
+    load_mediasoup_source_code,
     refresh_mediasoup_docs,
 )
 
@@ -36,8 +38,16 @@ def get_search() -> RepositorySearch:
     return search
 
 
+@st.cache_resource(show_spinner="Indexing the mediasoup source code...")
+def get_source_code() -> SourceCode:
+    """Like ``get_search``, for the source code the agent searches when the docs aren't enough."""
+    source_code = load_mediasoup_source_code()
+    _ = source_code.index.vector_index  # index now, not in the middle of the first answer that needs it
+    return source_code
+
+
 def refresh_docs() -> None:
-    """Download the docs again and rebuild the shared search index for all sessions."""
+    """Download the docs and code again and rebuild the shared search indexes for all sessions."""
     try:
         with st.spinner("Downloading the latest mediasoup documentation..."):
             refresh_mediasoup_docs()
@@ -45,6 +55,7 @@ def refresh_docs() -> None:
         st.error(f"Could not refresh the documentation: {error}")
         return
     get_search.clear()
+    get_source_code.clear()
     st.toast("Documentation refreshed.", icon="🔄")
 
 
@@ -79,7 +90,7 @@ def stream_answer(
 ) -> AsyncIterator[str]:
     # A fresh agent per question: its async client then belongs to the event loop
     # Streamlit runs this stream on. The expensive search index is shared.
-    agent = MediasoupAgent(get_search())
+    agent = MediasoupAgent(get_search(), source_code=get_source_code())
     return agent.ask_stream(question, message_history=history, on_finish=on_finish)
 
 
@@ -167,6 +178,7 @@ def main() -> None:
     conversation = current_conversation()
     render_sidebar(conversation)
     get_search()
+    get_source_code()
 
     example = None
     if conversation.messages:

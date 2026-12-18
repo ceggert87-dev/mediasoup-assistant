@@ -8,7 +8,12 @@ or ``quit`` (or press Ctrl-D / Ctrl-C) to exit. The docs are cached in ``.cache/
 import argparse
 import asyncio
 
-from app.mediasoup_agent import MediasoupAgent, load_mediasoup_search, refresh_mediasoup_docs
+from app.mediasoup_agent import (
+    MediasoupAgent,
+    load_mediasoup_search,
+    load_mediasoup_source_code,
+    refresh_mediasoup_docs,
+)
 
 EXIT_COMMANDS = {"stop", "quit"}
 
@@ -18,8 +23,7 @@ async def chat(refresh_docs: bool = False) -> None:
         print("Downloading the latest mediasoup documentation...")
         refresh_mediasoup_docs()
     print("Loading mediasoup documentation...")
-    search = load_mediasoup_search()
-    agent = MediasoupAgent(search)
+    agent = MediasoupAgent(load_mediasoup_search(), source_code=load_mediasoup_source_code())
     print('Ask a question about mediasoup. Type "stop" or "quit" to exit.\n')
 
     while True:

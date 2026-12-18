@@ -48,13 +48,14 @@ Checklist:
 - answer_citations: The response includes proper citations or sources when required
 - completeness: The response is complete and covers all key aspects of the request, including important remarks that were not asked directly, but are essential
 - tool_call_search: Is the search tool invoked?
-
-For all criteria, be aware that the agent cannot look into the code and do not judge not doing this negatively.
+- code_searched_if_needed: Was the code accessed if the question warrants it? Always true if it was not necessary.
 
 Output true/false for each check and provide a short explanation for your judgment.
 Additionally, create a total score from 0.0 (worst) to 1.0 (best) for the answer, which is based on:
 - How well each criteria was fulfilled
 - How efficient the tokens were used -> precise answers with relevant information, or fluff text driving costs up?
+
+Note that the fuzzer and testing code cannot be accessed by the agent.
 """.strip()
 
 USER_PROMPT_FORMAT = """

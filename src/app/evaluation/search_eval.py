@@ -7,6 +7,7 @@ their quality. Run it with::
     uv run eval-search text vector      # one or more specific strategies
     uv run eval-search all
     uv run eval-search --refresh-docs   # download the docs again instead of using the cached copy
+    uv run eval-search --code           # search the source code instead (prints where each result is)
 
 Observations so far (mediasoup docs):
 
@@ -25,8 +26,10 @@ import argparse
 from collections.abc import Callable, Iterable
 
 from app.data.cache import Cache
-from app.data.data_loader import fetch_documentation_chunks
+from app.data.data_loader import fetch_documentation_chunks, read_repo_files
 from app.data.search_tools import RepositorySearch
+from app.data.source_code import SourceCode
+from app.mediasoup_agent import is_library_source
 
 QUERIES = [
     "What types of RTCP packets are implemented?",
@@ -36,6 +39,16 @@ QUERIES = [
     "When was the support of Node 18 dropped?",
     "pass the following options",
     "Require Node >= 20",
+]
+
+# Questions whose answer is only in the code; the expected file is in the comment.
+CODE_QUERIES = [
+    "How is the loudest speaker in a room detected?",  # ActiveSpeakerObserver.cpp
+    "How are lost RTP packets detected so a retransmission can be requested?",  # NackGenerator.cpp
+    "What happens to producers and consumers when a transport is closed?",  # Transport.cpp
+    "How is the remote DTLS certificate fingerprint verified?",  # DtlsTransport.cpp
+    "How are requests for a new video key frame retried?",  # KeyFrameRequestManager.cpp
+    "How does the Rust crate start worker threads?",  # rust/src/worker.rs
 ]
 
 STRATEGIES = ("text", "vector", "hybrid")
@@ -62,17 +75,27 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--refresh-docs", action="store_true", help="download the docs again instead of using the cached copy"
     )
+    parser.add_argument("--code", action="store_true", help="search the library source code instead of the docs")
     args = parser.parse_args(argv)
 
     strategies = STRATEGIES if "all" in args.strategies else args.strategies
 
     cache = Cache()
     chunks = fetch_documentation_chunks(args.owner, args.repo, args.branch, cache=cache, refresh=args.refresh_docs)
-    search = RepositorySearch(chunks, cache=cache)
+    if args.code:
+        files = read_repo_files(args.owner, args.repo, args.branch, include=is_library_source, cache=cache)
+        url_prefix = f"https://github.com/{args.owner}/{args.repo}/blob/{args.branch}/"
+        search = SourceCode(files, url_prefix=url_prefix, cache=cache).index
+    else:
+        search = RepositorySearch(chunks, cache=cache)
 
     for name in strategies:
         print(f"\n--- {name} search ---\n")
-        run_queries(getattr(search, f"{name}_search"), QUERIES)
+        search_fn = getattr(search, f"{name}_search")
+        if args.code:
+            run_queries(lambda query: [result["section"].splitlines()[0] for result in search_fn(query)], CODE_QUERIES)
+        else:
+            run_queries(search_fn, QUERIES)
 
 
 if __name__ == "__main__":

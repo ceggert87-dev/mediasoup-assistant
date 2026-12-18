@@ -300,6 +300,7 @@ packaging==26.4
     #   transformers
 pandas==3.1.2
     # via
+    #   app
     #   minsearch
     #   streamlit
 pillow==13.0.0
@@ -466,11 +467,20 @@ torch==2.15.0
     # via sentence-transformers
 tqdm==4.70.2
     # via
+    #   app
     #   huggingface-hub
     #   sentence-transformers
     #   transformers
 transformers==5.27.1
     # via sentence-transformers
+tree-sitter==0.27.0
+    # via app
+tree-sitter-cpp==0.23.4
+    # via app
+tree-sitter-rust==0.24.2
+    # via app
+tree-sitter-typescript==0.23.2
+    # via app
 triton==3.9.0 ; python_full_version < '3.16' and sys_platform == 'linux'
     # via torch
 truststore==0.10.5 ; sys_platform != 'emscripten'

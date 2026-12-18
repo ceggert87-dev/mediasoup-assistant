@@ -27,6 +27,8 @@ class RepositorySearch:
             vector search. Defaults to ``MODEL_NAME``.
         cache: If given, the chunk embeddings are stored there and reused by
             later runs with the same model and chunks.
+        vectorizer_params: Extra options for the keyword index's scikit-learn
+            ``TfidfVectorizer``, e.g. a ``preprocessor`` for source code.
 
     Attributes:
         chunks: The chunks passed at construction time.
@@ -38,17 +40,17 @@ class RepositorySearch:
     model_name: str
     text_index: Index
 
-    def __init__(self, chunks, model_name=MODEL_NAME, cache: Cache | None = None):
+    def __init__(self, chunks, model_name=MODEL_NAME, cache: Cache | None = None, vectorizer_params=None):
         self.chunks = chunks
         self.model_name = model_name
         self.cache = cache
-        self._build_text_index()
+        self._build_text_index(vectorizer_params)
 
     # ----- Setup -----
 
-    def _build_text_index(self):
+    def _build_text_index(self, vectorizer_params=None):
         """Build the keyword index over the ``section`` field."""
-        self.text_index = Index(text_fields=["section"], keyword_fields=[])
+        self.text_index = Index(text_fields=["section"], keyword_fields=[], vectorizer_params=vectorizer_params)
         self.text_index.fit(self.chunks)
 
     @cached_property

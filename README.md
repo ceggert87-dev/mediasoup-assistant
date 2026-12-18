@@ -15,6 +15,7 @@ This assistant does the searching for you:
 1. Downloads every Markdown file from the `versatica/mediasoup` repository and splits it into sections.
 2. Indexes the sections with **hybrid search** (keyword + semantic embeddings).
 3. A Claude agent searches the index, often several times per question, and writes an answer that includes **GitHub links to its sources**.
+4. When the docs don't answer a question, the agent can also **search and read the source code** (C++ worker, Node.js and Rust libraries) and link to the exact lines.
 
 ![Streamlit chat UI](docs/screenshot.png)
 
@@ -23,6 +24,7 @@ This assistant does the searching for you:
 - 💬 **Two interfaces**: a Streamlit web chat and a terminal chat
 - 🔎 **Hybrid search** using [minsearch](https://github.com/alexeygrigorev/minsearch) and [sentence-transformers](https://www.sbert.net) embeddings
 - 🔗 **Cited answers** with links to the source files on GitHub
+- 🧩 **Source code as a fallback**: code split into whole functions and classes with [tree-sitter](https://tree-sitter.github.io), searched only when the docs aren't enough
 - 🧵 **Follow-up questions**: the agent keeps the full conversation as context
 - 🗂️ **Chat history**: saved locally, reopened from the sidebar or by URL (`?chat=<id>`)
 - ⚡ **Streaming answers**, shown token by token
@@ -80,7 +82,7 @@ The first run downloads the mediasoup docs and embeds them; both are stored in `
 | Web chat | **Refresh docs** button in the sidebar |
 | `console`, `eval-answers`, `eval-search` | `--refresh-docs` flag, e.g. `uv run console --refresh-docs` |
 
-Embeddings never need a manual refresh: they are stored per embedding model and doc content, so new docs or a different `MODEL_NAME` are embedded again automatically. If a refresh fails (e.g. offline), the cached copy is kept. To start over, delete `.cache/`.
+The source code comes from the same download, so it is cached and refreshed together with the docs. Embeddings never need a manual refresh: they are stored per embedding model and doc content, so new docs or a different `MODEL_NAME` are embedded again automatically. If a refresh fails (e.g. offline), the cached copy is kept. To start over, delete `.cache/`.
 
 Streamlit options are passed through:
 
@@ -105,7 +107,9 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 | Claude credentials (required) | `ant auth login` (an `ANTHROPIC_API_KEY` env var overrides it) |
 | LLM model | `DEFAULT_MODEL` in `src/app/mediasoup_agent.py` |
 | Source repo / branch | `REPO_*` constants in `src/app/mediasoup_agent.py` |
-| Embedding model | `MODEL_NAME` in `src/app/data/search_tools.py` |
+| Embedding model (docs) | `MODEL_NAME` in `src/app/data/search_tools.py` |
+| Embedding model (code) | `CODE_MODEL_NAME` in `src/app/data/source_code.py` |
+| Which code is searchable | `LIBRARY_SOURCE_DIRS` / `EXCLUDED_SOURCE_DIRS` in `src/app/mediasoup_agent.py` |
 | Cache folder | `CACHE_DIR` in `src/app/data/cache.py` |
 | Judge model | `JUDGE_MODEL` in `src/app/evaluation/judge.py` |
 | UI theme | `.streamlit/config.toml` |
@@ -156,13 +160,13 @@ flowchart LR
 Useful options:
 
 ```bash
-uv run eval-answers --limit 5                                # try it out with only 5 questions
+uv run eval-answers --limit 5                                # try it out with only 5 generated questions
 uv run eval-answers --regenerate-questions                   # new set of questions
 uv run eval-answers --clear-answers                          # delete earlier answers first (asks; -y skips the question)
 uv run eval-answers --regenerate-questions --clear-answers   # completely fresh round
-uv run eval-answers --manual                                 # hand-written questions with known pitfalls instead
+uv run eval-answers --manual                                 # hand-written questions with known pitfalls
 uv run eval-answers --refresh-docs                           # download the latest docs before answering
-uv run eval-judge --source manual                            # grade the answers to those
+uv run eval-judge --source manual                            # grade the answers to manual questions
 ```
 
 ![Streamlit Evaluation UI](docs/eval-screenshot.png)
@@ -176,6 +180,7 @@ uv run eval-judge --source manual                            # grade the answers
 uv run eval-search                # hybrid search (default)
 uv run eval-search text vector    # compare strategies
 uv run eval-search all
+uv run eval-search --code         # search the source code instead (prints file, lines and enclosing definition per result)
 ```
 
 Look at the printed results and judge their relevance. Notes from earlier runs are in the docstring of `src/app/evaluation/search_eval.py`.

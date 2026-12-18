@@ -15,7 +15,12 @@ import pytest
 
 from app.data import data_loader
 from app.data.cache import Cache
-from app.data.data_loader import _split_markdown_by_level, download_repo_zip, fetch_documentation_chunks
+from app.data.data_loader import (
+    _split_markdown_by_level,
+    download_repo_zip,
+    fetch_documentation_chunks,
+    read_repo_files,
+)
 
 
 class FakeResponse:
@@ -77,6 +82,15 @@ class TestDownloadRepoZip:
         download_repo_zip("owner", "repo", "v3", cache=cache)
 
         assert len(requested_urls) == 2
+
+
+class TestReadRepoFiles:
+    def test_include_selects_files_by_path_without_zip_folder(self, fake_download):
+        fake_download({"src/a.cpp": b"int a;", "src/b.py": b"b = 1", "test/c.cpp": b"int c;"})
+
+        files = read_repo_files("owner", "repo", "main", include=lambda path: path.startswith("src/") and path.endswith(".cpp"))
+
+        assert files == {"src/a.cpp": "int a;"}
 
 
 class TestFetchDocumentationChunks:

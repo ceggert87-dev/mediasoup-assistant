@@ -28,9 +28,12 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from app.data import data_loader
+from app.data.source_code import SourceCode
 from app.mediasoup_agent import (
+    SOURCE_CODE_INSTRUCTIONS,
     SYSTEM_PROMPT,
     MediasoupAgent,
+    is_library_source,
     load_mediasoup_search,
     refresh_mediasoup_docs,
 )
@@ -120,6 +123,45 @@ class TestMediasoupAgent:
         [info] = seen
         assert info.instructions.strip() == SYSTEM_PROMPT.strip()
         assert [tool.name for tool in info.function_tools] == [SEARCH_TOOL]
+
+    async def test_with_source_code_model_also_gets_code_tools_and_instructions(self, search):
+        source_code = SourceCode({"worker/src/a.cpp": "int a;"}, url_prefix="https://example.com/")
+        agent = MediasoupAgent(search, source_code=source_code, client=AsyncAnthropic(api_key="unused"))
+        seen = []
+
+        def respond(messages, info: AgentInfo):
+            seen.append(info)
+            return ModelResponse(parts=[TextPart("Hi.")])
+
+        with agent.agent.override(model=FunctionModel(respond)):
+            await agent.ask("Hello")
+
+        [info] = seen
+        assert SOURCE_CODE_INSTRUCTIONS.strip() in info.instructions
+        assert [tool.name for tool in info.function_tools] == [
+            SEARCH_TOOL,
+            "search_mediasoup_source_code",
+            "read_mediasoup_source_file",
+        ]
+
+    async def test_read_tool_with_unknown_file_asks_model_to_retry(self, search):
+        source_code = SourceCode({"worker/src/a.cpp": "int a;"}, url_prefix="https://example.com/")
+        agent = MediasoupAgent(search, source_code=source_code, client=AsyncAnthropic(api_key="unused"))
+        retries = []
+
+        def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            retries.extend(
+                part for part in messages[-1].parts if isinstance(part, ToolReturnPart) and part.outcome == "retried"
+            )
+            if retries:
+                return ModelResponse(parts=[TextPart("Done.")])
+            return ModelResponse(parts=[ToolCallPart("read_mediasoup_source_file", {"path": "missing.cpp"})])
+
+        with agent.agent.override(model=FunctionModel(respond)):
+            await agent.ask("Show me missing.cpp")
+
+        [retry] = retries
+        assert "Unknown file 'missing.cpp'" in retry.content
 
     # ----- ask -----
 
@@ -262,3 +304,19 @@ class TestRefreshMediasoupDocs:
 
         assert github.downloads == 2
         assert _sections(search) == ["# Docs\n\nsecond version"]
+
+
+class TestIsLibrarySource:
+    @pytest.mark.parametrize(
+        ("path", "expected"),
+        [
+            ("worker/src/RTC/Transport.cpp", True),
+            ("rust/src/router/consumer.rs", True),
+            ("node/src/Router.ts", True),
+            ("node/src/test/test-Router.ts", False),
+            ("worker/fuzzer/src/FuzzerUtils.cpp", False),
+            ("worker/src/RTC/README.md", False),
+        ],
+    )
+    def test_path_is_included_only_for_library_code(self, path, expected):
+        assert is_library_source(path) is expected

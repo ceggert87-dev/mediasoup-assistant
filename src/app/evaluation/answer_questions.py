@@ -35,6 +35,7 @@ from app.mediasoup_agent import (
     MediasoupAgent,
     load_mediasoup_documents,
     load_mediasoup_search,
+    load_mediasoup_source_code,
     refresh_mediasoup_docs,
 )
 
@@ -44,9 +45,14 @@ MANUAL_QUESTIONS = [
     "What types of RTCP packets are implemented?",
     "How can I run rust tests?",
     "What kind of options should I pass when fuzzing?",
-    "How is fuzzing implemented in the library?",  # Would need code, ideally admitting it doesn't know (much)
+    # Only answered by the code: one retry after 1000 ms (KeyFrameRequestManager.cpp),
+    # throttled with the producer option keyFrameRequestDelay (node/src/ProducerTypes.ts).
+    "If a video key frame is requested and none arrives, does mediasoup ask again? "
+    "How long does it wait, and can I limit how often key frames are requested?", # Requires code
+    "How is fuzzing implemented in the library?",  # Would need excluded code, ideally admitting it doesn't know (much)
     "When was the support of Node 18 dropped?",
-    "Can I close a transport which has both producers and consumers active?",  # Ideally making a remark of possible issues
+    "Can I close a transport which has both producers and consumers active?",
+    # Ideally making a remark of possible issues
     "How do I increase the Rust version?",
     "Does mediasoup support APAL?",  # invented term, confident "no" or "wtf" expected
     "Was AI used for the mediasoup development?",  # Should notice this from existence of AGENTS.md
@@ -87,7 +93,9 @@ def clear_answers(source: str, assume_yes: bool = False, answers_dir: Path | Non
 async def answer_questions(questions: list[str], source: str) -> None:
     """Let the agent answer each question; ``agent.ask`` logs every answer to ``evaluations/answers/``."""
     print("Loading mediasoup documentation...")
-    agent = MediasoupAgent(load_mediasoup_search(), log_dir=evaluation.ANSWERS_DIR)
+    agent = MediasoupAgent(
+        load_mediasoup_search(), source_code=load_mediasoup_source_code(), log_dir=evaluation.ANSWERS_DIR
+    )
 
     for question in tqdm(questions):
         print(question)
@@ -127,7 +135,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--limit", type=int, help="answer only the first N questions")
     parser.add_argument(
-        "--clear-answers", action="store_true", help="delete earlier logged answers first (the judge grades all of them)"
+        "--clear-answers", action="store_true",
+        help="delete earlier logged answers first (the judge grades all of them)"
     )
     parser.add_argument(
         "--refresh-docs", action="store_true", help="download the docs again instead of using the cached copy"

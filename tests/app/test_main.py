@@ -1,6 +1,6 @@
 """Tests for ``app.main`` (the terminal chat).
 
-The docs download (and refresh) and the agent are replaced by fakes, and ``input()`` is
+The docs and code download (and refresh) and the agent are replaced by fakes, and ``input()`` is
 replaced by a list of typed lines, so the chat loop runs without network or LLM.
 
 Test names follow ``test_<scenario>_<expected_result>``.
@@ -18,7 +18,7 @@ class FakeAgent:
 
     questions: ClassVar[list[str]] = []
 
-    def __init__(self, search):
+    def __init__(self, search, source_code=None):
         pass
 
     async def ask(self, prompt: str) -> str:
@@ -39,6 +39,7 @@ def type_lines(monkeypatch, refreshes):
     """Simulate the user typing ``lines``; afterwards raise ``end`` (Ctrl-D by default)."""
     FakeAgent.questions = []
     monkeypatch.setattr(main_module, "load_mediasoup_search", lambda: "fake search")
+    monkeypatch.setattr(main_module, "load_mediasoup_source_code", lambda: "fake source code")
     monkeypatch.setattr(main_module, "MediasoupAgent", FakeAgent)
 
     def install(*lines: str, end: type[BaseException] = EOFError):

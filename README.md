@@ -141,60 +141,84 @@ How good the agent's answers are is measured separately, see [Evaluation](#evalu
 
 ## Evaluation
 
-A separate step before improving the agent, kept in `src/app/evaluation/` and never used by the app itself. It calls Claude, so each run costs money.
+Two separate checks, both kept in `src/app/evaluation/` and never used by the app itself:
+
+| Check | What it measures | Cost |
+|---|---|---|
+| [Answer quality](#answer-quality) | Claude grades the agent's answers against a checklist | Calls Claude for every question |
+| [Search quality](#search-quality) | You read the search results for a fixed set of queries | Free, no LLM |
+
+### Answer quality
 
 ```mermaid
 flowchart LR
-    D[mediasoup docs] --> Q["1 · LLM generates questions<br>evaluations/questions.json"]
-    Q --> A["2 · Agent answers<br>evaluations/answers/"]
-    A --> J["3 · LLM judge grades<br>evaluations/*.csv"]
-    J --> V["4 · Browse results<br>eval-viewer"]
+    D[mediasoup docs] --> G["Generated questions<br>evaluations/questions.json"]
+    M["Manual questions<br>MANUAL_QUESTIONS"] --> A
+    G --> A["Agent answers<br>eval-answers → evaluations/answers/"]
+    A --> J["LLM judge grades<br>eval-judge → evaluations/*.csv"]
+    J --> V["Browse results<br>eval-viewer"]
 ```
 
-| Step | Command | Result |
-|---|---|---|
-| 1 + 2. Generate questions, let the agent answer | `uv run eval-answers` | `evaluations/questions.json` (reused), `evaluations/answers/` |
-| 3. Grade the answers | `uv run eval-judge` | `evaluations/<timestamp>.csv` + `_summary.csv` |
-| 4. Browse the results | `uv run eval-viewer` | Streamlit page with pass rates per check; click to see why answers failed |
+**Question sets.** There are two; pick one and use the matching flag for both commands:
 
-Useful options:
+| Set | Where the questions come from | Answer them | Grade them |
+|---|---|---|---|
+| Generated | Claude writes them from the docs on the first run; saved in `evaluations/questions.json` and reused | `uv run eval-answers` | `uv run eval-judge` |
+| Manual | `MANUAL_QUESTIONS` in `src/app/evaluation/answer_questions.py`: known pitfalls and questions only the source code answers | `uv run eval-answers --manual` | `uv run eval-judge --source manual` |
+
+> [!IMPORTANT]
+> The judge grades **all** logged answers of the current `AGENT_NAME` for the chosen set, including those from earlier runs. Use `--clear-answers` to start fresh, or bump `AGENT_NAME` in `src/app/mediasoup_agent.py` when comparing agent versions.
+
+**Basic run:**
 
 ```bash
-uv run eval-answers --limit 5                                # try it out with only 5 generated questions
-uv run eval-answers --regenerate-questions                   # new set of questions
-uv run eval-answers --clear-answers                          # delete earlier answers first (asks; -y skips the question)
-uv run eval-answers --regenerate-questions --clear-answers   # completely fresh round
-uv run eval-answers --manual                                 # hand-written questions with known pitfalls
-uv run eval-answers --refresh-docs                           # download the latest docs before answering
-uv run eval-judge --source manual                            # grade the answers to manual questions
+uv run eval-answers && uv run eval-judge && uv run eval-viewer
 ```
+
+The viewer shows the pass rate per check; click a check to see which answers failed it and why. It compares the selected run with the run before it.
 
 ![Streamlit Evaluation UI](docs/eval-screenshot.png)
 
-> [!NOTE]
-> The judge grades **all** logged answers of the current `AGENT_NAME`, including earlier runs. Use `--clear-answers` to start fresh, or bump `AGENT_NAME` when comparing agent versions. The checklist is in `src/app/evaluation/judge.py`.
+**Options of `uv run eval-answers`:**
 
-**Search quality** is checked by hand, without an LLM:
+| Option | Effect |
+|---|---|
+| `--manual` | Answer the manual questions instead of the generated ones |
+| `--limit N` | Answer only the first N questions, e.g. `--limit 5` for a quick try |
+| `--regenerate-questions` | Replace `evaluations/questions.json` with a new set first |
+| `--clear-answers` | Delete this agent's earlier answers for the chosen set first (asks for confirmation) |
+| `-y`, `--yes` | With `--clear-answers`: don't ask |
+| `--refresh-docs` | Download the latest docs and code instead of using the cached copy |
+
+**Options of `uv run eval-judge`:**
+
+| Option | Effect |
+|---|---|
+| `--source manual` | Grade the answers to the manual questions (default: `ai-generated`) |
+
+The judge's checklist is in `src/app/evaluation/judge.py`.
+
+### Search quality
+
+Prints the results of fixed queries so you can judge their relevance yourself:
 
 ```bash
-uv run eval-search                # hybrid search (default)
-uv run eval-search text vector    # compare strategies
-uv run eval-search all
-uv run eval-search --code         # search the source code instead (prints file, lines and enclosing definition per result)
+uv run eval-search                # docs, hybrid search (default)
+uv run eval-search text vector    # docs, compare single strategies
+uv run eval-search all            # docs, all strategies
+uv run eval-search --code         # source code instead; prints file, lines and enclosing definition per result
 ```
 
-Look at the printed results and judge their relevance. Notes from earlier runs are in the docstring of `src/app/evaluation/search_eval.py`.
+`--refresh-docs` downloads the latest docs and code first. Notes from earlier runs are in the docstring of `src/app/evaluation/search_eval.py`.
 
 ## Roadmap
 
-- [ ] Index source code as well as Markdown (for questions such as how fuzzing is implemented)
 - [ ] Add a web-search to look things up in the official documentation if something cannot be fully answered
-- [ ] Cache the downloaded docs and embeddings between runs
 
 ## FAQ / Troubleshooting
 
 **The first start is slow.**
-On startup the app downloads the mediasoup repository and the embedding model, then embeds every section. Later questions are fast. The Streamlit app does this once per server process.
+The first start downloads the mediasoup repository and the embedding models, then embeds every docs section and code chunk. Later starts read all of this from the caches (`.cache/` and Hugging Face's `~/.cache/huggingface/`) and only load the models.
 
 **`Failed to download repository: <status>`**
 GitHub could not be reached, or the repo or branch name is wrong. Check your connection and the `REPO_*` constants.
@@ -203,7 +227,7 @@ GitHub could not be reached, or the repo or branch name is wrong. Check your con
 Run `ant auth status` to see which credentials are in use, and `ant auth login` to sign in again. If an old `ANTHROPIC_API_KEY` is set in your shell, it overrides the CLI login, so unset it.
 
 **Where is my data stored?**
-Chats are saved in `conversations/` and interaction logs in `logs/`, both in the current working directory. Both may contain private questions, so both folders are git-ignored. Evaluation questions, answers and judge results are saved in `evaluations/`, separate from chat logs. It's git-ignored too, since a new evaluation run is cheap.
+Chats are saved in `conversations/` and interaction logs in `logs/`, both in the current working directory. Both may contain private questions, so both folders are git-ignored. Evaluation questions, answers and judge results are saved in `evaluations/`, separate from chat logs. It's git-ignored too, since a new evaluation run is cheap. The downloaded repository and the embeddings are in `.cache/`, which can be deleted at any time.
 
 ## Contributing
 

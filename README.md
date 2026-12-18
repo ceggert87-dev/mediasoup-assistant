@@ -1,10 +1,10 @@
 # mediasoup assistant
 
-An AI chat assistant that answers questions about [mediasoup](https://github.com/versatica/mediasoup) and links each answer to the documentation it came from.
+An AI chat assistant that answers questions about [mediasoup](https://github.com/versatica/mediasoup), citing sources in the documentation and code.
 
 > [!WARNING]  
 > This project is for learning purposes only and was created as part of the [AI Hero: 7-Day AI Agents Crash-Course](https://aishippinglabs.com/courses/aihero).
-> It is not maintained and has no practical use.
+> It is not actively maintained.
 
 ![Python](https://img.shields.io/badge/python-3.15%2B-blue)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-ff4b4b)
@@ -12,13 +12,13 @@ An AI chat assistant that answers questions about [mediasoup](https://github.com
 
 ## Overview
 
-mediasoup's documentation is spread over multiple Markdown files in its repository (changelog, build steps, packet structure, fuzzing, …). Finding the right passage takes time.
+mediasoup has grown into a rather complex library where navigating the code and documentation can be time-consuming.
 
 This assistant does the searching for you:
 
 1. Downloads every Markdown file from the `versatica/mediasoup` repository and splits it into sections.
 2. Indexes the sections with **hybrid search** (keyword + semantic embeddings).
-3. A Claude agent searches the index, often several times per question, and writes an answer that includes **GitHub links to its sources**.
+3. A Claude agent searches the index and writes an answer that includes **GitHub links to its sources**.
 4. When the docs don't answer a question, the agent can also **search and read the source code** (C++ worker, Node.js and Rust libraries) and link to the exact lines.
 
 ![Streamlit chat UI](docs/screenshot.png)

@@ -9,7 +9,7 @@ each one, and writes two CSV files to ``evaluations/``:
 Run it with::
 
     uv run eval-judge                    # answers to generated questions
-    uv run eval-judge --source manual    # answers to the hand-written questions
+    uv run eval-judge --manual           # answers to the hand-written questions
 """
 
 import argparse
@@ -55,7 +55,8 @@ Additionally, create a total score from 0.0 (worst) to 1.0 (best) for the answer
 - How well each criteria was fulfilled
 - How efficient the tokens were used -> precise answers with relevant information, or fluff text driving costs up?
 
-Note that the fuzzer and testing code cannot be accessed by the agent.
+Note that the fuzzer and testing code cannot be accessed by the agent and that it cannot access the web. 
+Do not count it as a false check if the information was not available with these constraints.
 """.strip()
 
 USER_PROMPT_FORMAT = """
@@ -234,9 +235,10 @@ def save_results(df_evals: pd.DataFrame, eval_dir: Path = EVAL_DIR) -> tuple[Pat
 
 
 async def run(args: argparse.Namespace) -> None:
-    eval_set = load_eval_set(evaluation.ANSWERS_DIR, source=args.source)
+    source = "manual" if args.manual else "ai-generated"  # same values eval-answers logs
+    eval_set = load_eval_set(evaluation.ANSWERS_DIR, source=source)
     if not eval_set:
-        print(f"No logs from {AGENT_NAME} with source '{args.source}' found in {evaluation.ANSWERS_DIR}/.")
+        print(f"No logs from {AGENT_NAME} with source '{source}' found in {evaluation.ANSWERS_DIR}/.")
         return
 
     eval_agent = create_eval_agent()
@@ -256,9 +258,7 @@ async def run(args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--source",
-        default="ai-generated",
-        help="which logged answers to grade: ai-generated (default) or manual",
+        "--manual", action="store_true", help="grade the answers to the hand-written questions instead"
     )
     asyncio.run(run(parser.parse_args(argv)))
 

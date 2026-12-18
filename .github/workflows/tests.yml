@@ -1,0 +1,18 @@
+# Runs the tests on every pull request and after merging into main.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v1
+        with:
+          version: "latest"
+      - run: uv sync --locked
+      - run: uv run pytest -m "not network"

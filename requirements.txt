@@ -200,11 +200,11 @@ numpy==2.5.5
     #   sentence-transformers
     #   streamlit
     #   transformers
-nvidia-cublas==13.4.1.3 ; sys_platform == 'linux'
+nvidia-cublas==13.4.3.11 ; sys_platform == 'linux'
     # via
-    #   cuda-toolkit
     #   nvidia-cudnn-cu13
     #   nvidia-cusolver
+    #   torch
 nvidia-cuda-cccl==13.3.5.0.6 ; sys_platform == 'linux'
     # via nvidia-nvshmem-cu13
 nvidia-cuda-cupti==13.2.86 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
@@ -215,29 +215,29 @@ nvidia-cuda-nvrtc==13.2.86 ; sys_platform == 'linux'
     #   nvidia-cublas
 nvidia-cuda-runtime==13.2.86 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
     # via cuda-toolkit
-nvidia-cudnn-cu13==9.26.0.51 ; sys_platform == 'linux'
+nvidia-cudnn-cu13==9.28.1.4 ; sys_platform == 'linux'
     # via torch
 nvidia-cufft==12.2.0.57 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
     # via cuda-toolkit
 nvidia-cufile==1.17.1.22 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
     # via cuda-toolkit
-nvidia-cusolver==12.2.0.11 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
-    # via cuda-toolkit
-nvidia-cusparse==12.7.10.12 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
+nvidia-cusolver==12.2.0.11 ; sys_platform == 'linux'
+    # via torch
+nvidia-cusparse==12.7.10.12 ; sys_platform == 'linux'
     # via
     #   cuda-toolkit
     #   nvidia-cusolver
-nvidia-cusparselt-cu13==0.8.1 ; sys_platform == 'linux'
+nvidia-cusparselt-cu13==0.8.1.post1 ; sys_platform == 'linux'
     # via torch
-nvidia-nccl-cu13==2.30.7 ; sys_platform == 'linux'
+nvidia-nccl-cu13==2.32.3 ; sys_platform == 'linux'
     # via torch
-nvidia-nvjitlink==13.5.79 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
+nvidia-nvjitlink==13.5.79 ; sys_platform == 'linux'
     # via
     #   cuda-toolkit
     #   nvidia-cufft
     #   nvidia-cusolver
     #   nvidia-cusparse
-nvidia-nvshmem-cu13==3.7.2 ; sys_platform == 'linux'
+nvidia-nvshmem-cu13==3.8.0 ; sys_platform == 'linux'
     # via torch
 nvidia-nvtx==13.2.86 ; (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux'
     # via cuda-toolkit
@@ -463,7 +463,7 @@ tokenizers==0.23.3
     #   transformers
 tomlkit==0.15.3
     # via kernels
-torch==2.15.0
+torch==2.16.0
     # via sentence-transformers
 tqdm==4.70.2
     # via

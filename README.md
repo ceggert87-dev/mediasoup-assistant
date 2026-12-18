@@ -6,6 +6,7 @@ An AI chat assistant that answers questions about [mediasoup](https://github.com
 > This project is for learning purposes only and was created as part of the [AI Hero: 7-Day AI Agents Crash-Course](https://aishippinglabs.com/courses/aihero).
 > It is not actively maintained.
 
+[![Tests](https://github.com/ceggert87-dev/mediasoup-assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/ceggert87-dev/mediasoup-assistant/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.15%2B-blue)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-ff4b4b)
 ![Claude](https://img.shields.io/badge/LLM-Claude-d97757)
@@ -140,6 +141,8 @@ Tests never call the Claude API: they swap the agent's model for pydantic-ai's [
 uv run pytest                     # all tests
 uv run pytest -m "not network"    # skip tests that need internet access
 ```
+
+GitHub Actions runs the same tests (without the network test) on every pull request and after each merge into `main`, see `.github/workflows/tests.yml`. The result shows up as a check on the pull request.
 
 How good the agent's answers are is measured separately, see [Evaluation](#evaluation).
 

@@ -1,6 +1,6 @@
 """Tests for ``app.data.search_tools``.
 
-The Hugging Face embedding model is never downloaded: ``SentenceTransformer`` is
+The Hugging Face embedding model is never downloaded: ``load_embedding_model`` is
 replaced by ``FakeEmbedder`` for every test in this file. Cached embeddings go
 to the temporary ``cache_dir`` from ``tests/conftest.py``. Ranking quality with
 the real model is checked by hand with ``uv run eval-search``, so these tests
@@ -40,7 +40,7 @@ class FakeEmbedder:
 def fake_embedding_model(monkeypatch):
     """Applied to every test here: no test can download the real model."""
     FakeEmbedder.instances = []
-    monkeypatch.setattr(search_tools, "SentenceTransformer", FakeEmbedder)
+    monkeypatch.setattr(search_tools, "load_embedding_model", FakeEmbedder)
 
 
 RUST = {"filename": "rust/README.md", "section": "## Rust\n\nRun the rust tests with cargo test."}

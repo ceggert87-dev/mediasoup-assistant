@@ -3,14 +3,19 @@
 Run it with ``uv run mcp-server``. It speaks MCP over stdio: an MCP client (e.g.
 Claude Code) starts it as a child process and sends requests on its stdin, so it
 is not meant to be run by hand. The server makes no LLM calls itself: the
-client's model decides which tools to call. The docs are cached in ``.cache/``;
-``--refresh-docs`` downloads them again first.
+client's model decides which tools to call.
+
+The server answers the client's handshake right away and loads the docs and code
+on the first tool call, so a slow load (e.g. the first download) can't make the
+client give up on connecting. The docs are cached in ``.cache/``;
+``--refresh-docs`` downloads them again on that first call.
 """
 
 import argparse
-import contextlib
-import sys
+import functools
 import threading
+from collections.abc import Callable
+from dataclasses import dataclass
 from importlib.metadata import version
 from typing import TypedDict
 
@@ -39,6 +44,14 @@ or for implementation details. Every result has a "url" to cite as the source.
 READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
 
 
+@dataclass
+class MediasoupData:
+    """Everything the tools search and read."""
+
+    search: RepositorySearch
+    source_code: SourceCode
+
+
 class DocResult(TypedDict):
     """A section of a mediasoup documentation file."""
 
@@ -57,17 +70,26 @@ class CodeResult(TypedDict):
     section: str
 
 
-def create_server(search: RepositorySearch, source_code: SourceCode) -> MCPServer:
+def create_server(load_data: Callable[[], MediasoupData]) -> MCPServer:
     """An MCP server with tools to search the docs and to search and read the source code.
 
     Args:
-        search: Search index over the mediasoup documentation chunks.
-        source_code: The mediasoup library code.
+        load_data: Loads the docs and code. Called on the first tool call, not when the
+            server starts; called again on the next tool call if it fails.
     """
     server = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS, version=version("app"))
-    # The SDK runs each tool call in a worker thread. The first search loads the embedding
-    # model and builds the index; the lock keeps two parallel calls from doing it twice.
-    search_lock = threading.Lock()
+    # The SDK runs each tool call in a worker thread. The lock lets one call at a time
+    # use the data, so parallel first calls don't load the data or the embedding model twice.
+    lock = threading.Lock()
+
+    @functools.cache  # loads once; an exception isn't cached, so the next call tries again
+    def get_data() -> MediasoupData:
+        try:
+            return load_data()
+        except Exception as error:
+            # A ToolError's message reaches the client; any other exception would only
+            # show up there as "Error executing tool ...".
+            raise ToolError(f"Could not load the mediasoup docs and code: {error}") from error
 
     @server.tool(annotations=READ_ONLY)
     def search_docs(query: str) -> list[DocResult]:
@@ -78,8 +100,8 @@ def create_server(search: RepositorySearch, source_code: SourceCode) -> MCPServe
         Args:
             query: What to look for, e.g. "When was Node 18 support dropped?" or "NACK".
         """
-        with search_lock:
-            results = search.hybrid_search(query)
+        with lock:
+            results = get_data().search.hybrid_search(query)
         return [
             DocResult(filename=r["filename"], url=f"{REPO_URL}{r['filename']}", section=r["section"])
             for r in results
@@ -95,8 +117,8 @@ def create_server(search: RepositorySearch, source_code: SourceCode) -> MCPServe
         Args:
             query: What to look for: a description of the behaviour or names of classes and functions.
         """
-        with search_lock:
-            results = source_code.search(query)
+        with lock:
+            results = get_data().source_code.search(query)
         return [
             CodeResult(
                 filename=r["filename"],
@@ -119,6 +141,8 @@ def create_server(search: RepositorySearch, source_code: SourceCode) -> MCPServe
             start_line: First line to read (1-based).
             end_line: Last line to read (inclusive). Defaults to the end of the file.
         """
+        with lock:
+            source_code = get_data().source_code
         try:
             return source_code.read(path, start_line, end_line)
         except ValueError as error:
@@ -128,11 +152,11 @@ def create_server(search: RepositorySearch, source_code: SourceCode) -> MCPServe
     return server
 
 
-def load_server(refresh_docs: bool = False) -> MCPServer:
-    """Load the mediasoup docs and code (from the cache if possible) and create the server."""
+def load_mediasoup_data(refresh_docs: bool = False) -> MediasoupData:
+    """Load the mediasoup docs and code, from the cache if possible."""
     if refresh_docs:
         refresh_mediasoup_docs()
-    return create_server(load_mediasoup_search(), load_mediasoup_source_code())
+    return MediasoupData(search=load_mediasoup_search(), source_code=load_mediasoup_source_code())
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -142,10 +166,12 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    # stdout carries the MCP messages, so anything printed while loading goes to stderr.
-    # While serving, the SDK itself sends stray output to stderr.
-    with contextlib.redirect_stdout(sys.stderr):
-        server = load_server(refresh_docs=args.refresh_docs)
+    def load_data() -> MediasoupData:
+        return load_mediasoup_data(refresh_docs=args.refresh_docs)
+
+    # The data is loaded during a tool call, while the server runs. stdout carries the MCP
+    # messages, and while serving the SDK sends anything else printed there to stderr.
+    server = create_server(load_data)
     server.run()
 
 

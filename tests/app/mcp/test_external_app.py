@@ -63,9 +63,18 @@ class ToolThenAnswer:
         return ModelResponse(parts=[ToolCallPart(self.tool, self.args)])
 
 
-async def _ask_external_app(model: ToolThenAnswer) -> str:
-    """Run an agent that uses the MCP server (started as a subprocess) as its only tools."""
-    server = StdioTransport(command=sys.executable, args=[str(SERVER_SCRIPT), json.dumps(SERVER_DATA)])
+async def _ask_external_app(model: ToolThenAnswer, server_log: Path | None = None) -> str:
+    """Run an agent that uses the MCP server (started as a subprocess) as its only tools.
+
+    Args:
+        model: The fake model of the agent.
+        server_log: If given, the server's stderr is written to this file.
+    """
+    server = StdioTransport(
+        command=sys.executable,
+        args=[str(SERVER_SCRIPT), json.dumps(SERVER_DATA)],
+        log_file=server_log,
+    )
     agent = Agent(FunctionModel(model.respond), toolsets=[MCPToolset(server, init_timeout=SERVER_STARTUP_TIMEOUT)])
     result = await agent.run("A question about mediasoup")
     return result.output
@@ -95,3 +104,10 @@ class TestExternalApp:
 
         assert model.reply_outcome == "retried"
         assert "Unknown file 'worker/src/Missing.cpp'" in answer
+
+    async def test_output_while_loading_data_goes_to_stderr(self, tmp_path):
+        server_log = tmp_path / "server.log"
+
+        await _ask_external_app(ToolThenAnswer("search_docs", {"query": "nack"}), server_log=server_log)
+
+        assert "Loading fake data" in server_log.read_text()

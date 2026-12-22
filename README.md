@@ -109,27 +109,23 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 
 ### MCP server
 
-The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) lets an AI app use tools from another program. `uv run mcp-server` offers the assistant's search to any MCP client, such as Claude Code or Claude Desktop:
+`uv run mcp-server` offers the assistant's search to other AI agents over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), e.g. Claude Code or Claude Desktop. It calls no LLM itself: the client's model decides which tools to use.
 
 | Tool | What it does |
 |---|---|
-| `search_docs(query)` | Hybrid search over the docs; returns sections with a GitHub link |
-| `search_code(query)` | Hybrid search over the library code; returns whole functions and classes with a link to the exact lines |
-| `read_source_file(path, start_line, end_line)` | Reads up to 200 numbered lines of a source file |
+| `search_docs(query)` | Searches the docs; returns sections with a GitHub link |
+| `search_code(query)` | Searches the library code; returns whole functions and classes with a link to the exact lines |
+| `read_source_file(path, start_line, end_line)` | Reads up to 200 lines of a source file |
 
-The server only searches: it calls no LLM, so it needs no Claude login. The client's own model decides which tools to call and writes the answer.
-
-It uses the **stdio** transport: the client starts the server as a child process and sends MCP messages on its stdin and stdout. It runs locally, one server per client session. To add it to Claude Code, run this in the project folder:
+To add it to Claude Code for all your projects, run this in the project folder:
 
 ```bash
-claude mcp add mediasoup -- uv run --directory "$(pwd)" mcp-server
+claude mcp add --scope user mediasoup -- uv run --directory "$(pwd)" mcp-server
 ```
 
-Then ask Claude Code something like *"Use the mediasoup tools: how does mediasoup handle NACK?"*. `/mcp` in Claude Code shows whether the server is connected.
+`$(pwd)` saves this folder's path, so the server also finds its code and cache when Claude Code runs elsewhere. `/mcp` in Claude Code shows whether it's connected.
 
-For other clients, configure the command `uv` with the arguments `run --directory /path/to/mediasoup-assistant mcp-server`.
-
-The server loads the docs and code from `.cache/` when it starts. Run `uv run console` once first, so the download isn't part of the server's startup. The first search of each kind loads its embedding model, which takes a few seconds. If the docs or code haven't been embedded yet, it embeds all of them first, which can take minutes. The code is in `src/app/mcp/server.py`.
+The first tool call in a session takes a few seconds, because it loads the docs and models (minutes on the very first run, while everything is downloaded and embedded).
 
 ### Configuration
 
@@ -167,12 +163,12 @@ Tests use [pytest](https://docs.pytest.org) and live in `tests/`, which mirrors 
 Tests never call the Claude API: they swap the agent's model for pydantic-ai's [`TestModel` / `FunctionModel`](https://ai.pydantic.dev/testing/), and `tests/conftest.py` blocks real model requests.
 
 ```bash
-uv run pytest                     # all tests
-uv run pytest -m "not network"    # skip tests that need internet access
+uv run pytest                       # all tests
+uv run pytest -m "not network"      # skip tests that need internet access
 uv run pytest -m "not integration"  # skip the slower tests that start the MCP server as a subprocess
 ```
 
-The MCP server is tested in two ways: `tests/app/mcp/test_server.py` connects an MCP client in memory, and `tests/app/mcp/test_external_app.py` simulates an external app. That one is a pydantic-ai agent that starts the server over stdio, like Claude Code does, and uses its tools.
+The MCP server is also tested the way an external app uses it, see `tests/app/mcp/test_external_app.py`.
 
 GitHub Actions runs the same tests (without the network test) on every pull request and after each merge into `main`, see `.github/workflows/tests.yml`. The result shows up as a check on the pull request.
 

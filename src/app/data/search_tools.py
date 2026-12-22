@@ -10,12 +10,23 @@ from functools import cached_property
 
 import numpy as np
 from minsearch import Index, VectorSearch  # adjust to your actual imports
-from sentence_transformers import SentenceTransformer
 
 from app.data.cache import Cache
 
 # The sentence transformer to be used
 MODEL_NAME = "sentence-transformers/multi-qa-mpnet-base-cos-v1"
+
+
+def load_embedding_model(model_name: str):
+    """Load a sentence-transformers model.
+
+    The library is imported here instead of at the top of the module: importing it
+    (and PyTorch) takes seconds, which would slow down every program that imports
+    this module, even when it never searches by meaning.
+    """
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(model_name)
 
 
 class RepositorySearch:
@@ -56,7 +67,7 @@ class RepositorySearch:
     @cached_property
     def embedding_model(self):
         """Load the embedding model on first access, then reuse it."""
-        return SentenceTransformer(self.model_name)
+        return load_embedding_model(self.model_name)
 
     @property
     def embeddings_cache_key(self):

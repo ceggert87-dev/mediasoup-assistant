@@ -57,12 +57,14 @@ def read_repo_markdowns(repo_owner, repo_name, branch="main", cache: Cache | Non
         refresh: Download again even if the zip is cached
 
     Returns:
-        List of dictionaries containing file content and metadata
+        List of dictionaries containing file content and metadata, with the file's
+        path in the repository (e.g. ``doc/RTCP.md``) in ``filename``
     """
     zip_content = download_repo_zip(repo_owner, repo_name, branch, cache=cache, refresh=refresh)
 
     repository_data = []
-    for filename, content in _read_zip_text_files(zip_content, _is_markdown):
+    for zip_name, content in _read_zip_text_files(zip_content, _is_markdown):
+        filename = _repo_path(zip_name)
         try:
             data = frontmatter.loads(content).to_dict()
         except Exception as e:

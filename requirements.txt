@@ -172,7 +172,9 @@ markdown-it-py==4.3.0
 markupsafe==3.0.4
     # via jinja2
 mcp==2.3.0
-    # via fastmcp-slim
+    # via
+    #   app
+    #   fastmcp-slim
 mcp-types==2.3.0
     # via
     #   fastmcp-slim

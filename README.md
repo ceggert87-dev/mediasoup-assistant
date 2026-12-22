@@ -27,6 +27,7 @@ This assistant does the searching for you:
 ## Features
 
 - 💬 **Two interfaces**: a Streamlit web chat and a terminal chat
+- 🔌 **MCP server**: other AI agents (e.g. Claude Code) can search the docs and code themselves
 - 🔎 **Hybrid search** using [minsearch](https://github.com/alexeygrigorev/minsearch) and [sentence-transformers](https://www.sbert.net) embeddings
 - 🔗 **Cited answers** with links to the source files on GitHub
 - 🧩 **Source code as a fallback**: code split into whole functions and classes with [tree-sitter](https://tree-sitter.github.io), searched only when the docs aren't enough
@@ -75,6 +76,7 @@ Then run the commands below without the `uv run` prefix.
 |---|---|
 | `uv run app` | Starts the Streamlit web chat (http://localhost:8501) |
 | `uv run console` | Starts the chat in the terminal (`stop`, `quit` or Ctrl-D to exit) |
+| `uv run mcp-server` | MCP server for other AI agents, started by an MCP client, see [MCP server](#mcp-server) |
 
 For the evaluation commands (`eval-answers`, `eval-judge`, `eval-viewer`, `eval-search`), see [Evaluation](#evaluation).
 
@@ -85,7 +87,7 @@ The first run downloads the mediasoup docs and embeds them; both are stored in `
 | Where | How |
 |---|---|
 | Web chat | **Refresh docs** button in the sidebar |
-| `console`, `eval-answers`, `eval-search` | `--refresh-docs` flag, e.g. `uv run console --refresh-docs` |
+| `console`, `mcp-server`, `eval-answers`, `eval-search` | `--refresh-docs` flag, e.g. `uv run console --refresh-docs` |
 
 The source code comes from the same download, so it is cached and refreshed together with the docs. Embeddings never need a manual refresh: they are stored per embedding model and doc content, so new docs or code, or a different `MODEL_NAME` / `CODE_MODEL_NAME`, are embedded again automatically. If a refresh fails (e.g. offline), the cached copy is kept. To start over, delete `.cache/`.
 
@@ -104,6 +106,30 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 
 > When was the support of Node 18 dropped?
 ```
+
+### MCP server
+
+The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) lets an AI app use tools from another program. `uv run mcp-server` offers the assistant's search to any MCP client, such as Claude Code or Claude Desktop:
+
+| Tool | What it does |
+|---|---|
+| `search_docs(query)` | Hybrid search over the docs; returns sections with a GitHub link |
+| `search_code(query)` | Hybrid search over the library code; returns whole functions and classes with a link to the exact lines |
+| `read_source_file(path, start_line, end_line)` | Reads up to 200 numbered lines of a source file |
+
+The server only searches: it calls no LLM, so it needs no Claude login. The client's own model decides which tools to call and writes the answer.
+
+It uses the **stdio** transport: the client starts the server as a child process and sends MCP messages on its stdin and stdout. It runs locally, one server per client session. To add it to Claude Code, run this in the project folder:
+
+```bash
+claude mcp add mediasoup -- uv run --directory "$(pwd)" mcp-server
+```
+
+Then ask Claude Code something like *"Use the mediasoup tools: how does mediasoup handle NACK?"*. `/mcp` in Claude Code shows whether the server is connected.
+
+For other clients, configure the command `uv` with the arguments `run --directory /path/to/mediasoup-assistant mcp-server`.
+
+The server loads the docs and code from `.cache/` when it starts. Run `uv run console` once first, so the download isn't part of the server's startup. The first search of each kind loads its embedding model, which takes a few seconds. If the docs or code haven't been embedded yet, it embeds all of them first, which can take minutes. The code is in `src/app/mcp/server.py`.
 
 ### Configuration
 
@@ -125,6 +151,7 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 src/app/
 ├── main.py, mediasoup_agent.py  # Terminal chat and the agent
 ├── ui/          # Streamlit app
+├── mcp/         # MCP server for other AI agents
 ├── data/        # Loading, caching, chunking and searching the docs and code; chat storage
 ├── logging/     # Interaction logs
 └── evaluation/  # Offline evaluation of the agent (not used by the app)
@@ -142,7 +169,10 @@ Tests never call the Claude API: they swap the agent's model for pydantic-ai's [
 ```bash
 uv run pytest                     # all tests
 uv run pytest -m "not network"    # skip tests that need internet access
+uv run pytest -m "not integration"  # skip the slower tests that start the MCP server as a subprocess
 ```
+
+The MCP server is tested in two ways: `tests/app/mcp/test_server.py` connects an MCP client in memory, and `tests/app/mcp/test_external_app.py` simulates an external app. That one is a pydantic-ai agent that starts the server over stdio, like Claude Code does, and uses its tools.
 
 GitHub Actions runs the same tests (without the network test) on every pull request and after each merge into `main`, see `.github/workflows/tests.yml`. The result shows up as a check on the pull request.
 

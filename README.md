@@ -27,6 +27,7 @@ This assistant does the searching for you:
 ## Features
 
 - 💬 **Two interfaces**: a Streamlit web chat and a terminal chat
+- 🔌 **MCP server**: other AI agents (e.g. Claude Code) can search the docs and code themselves
 - 🔎 **Hybrid search** using [minsearch](https://github.com/alexeygrigorev/minsearch) and [sentence-transformers](https://www.sbert.net) embeddings
 - 🔗 **Cited answers** with links to the source files on GitHub
 - 🧩 **Source code as a fallback**: code split into whole functions and classes with [tree-sitter](https://tree-sitter.github.io), searched only when the docs aren't enough
@@ -75,6 +76,7 @@ Then run the commands below without the `uv run` prefix.
 |---|---|
 | `uv run app` | Starts the Streamlit web chat (http://localhost:8501) |
 | `uv run console` | Starts the chat in the terminal (`stop`, `quit` or Ctrl-D to exit) |
+| `uv run mcp-server` | MCP server for other AI agents, started by an MCP client, see [MCP server](#mcp-server) |
 
 For the evaluation commands (`eval-answers`, `eval-judge`, `eval-viewer`, `eval-search`), see [Evaluation](#evaluation).
 
@@ -85,7 +87,7 @@ The first run downloads the mediasoup docs and embeds them; both are stored in `
 | Where | How |
 |---|---|
 | Web chat | **Refresh docs** button in the sidebar |
-| `console`, `eval-answers`, `eval-search` | `--refresh-docs` flag, e.g. `uv run console --refresh-docs` |
+| `console`, `mcp-server`, `eval-answers`, `eval-search` | `--refresh-docs` flag, e.g. `uv run console --refresh-docs` |
 
 The source code comes from the same download, so it is cached and refreshed together with the docs. Embeddings never need a manual refresh: they are stored per embedding model and doc content, so new docs or code, or a different `MODEL_NAME` / `CODE_MODEL_NAME`, are embedded again automatically. If a refresh fails (e.g. offline), the cached copy is kept. To start over, delete `.cache/`.
 
@@ -104,6 +106,26 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 
 > When was the support of Node 18 dropped?
 ```
+
+### MCP server
+
+`uv run mcp-server` offers the assistant's search to other AI agents over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), e.g. Claude Code or Claude Desktop. It calls no LLM itself: the client's model decides which tools to use.
+
+| Tool | What it does |
+|---|---|
+| `search_docs(query)` | Searches the docs; returns sections with a GitHub link |
+| `search_code(query)` | Searches the library code; returns whole functions and classes with a link to the exact lines |
+| `read_source_file(path, start_line, end_line)` | Reads up to 200 lines of a source file |
+
+To add it to Claude Code for all your projects, run this in the project folder:
+
+```bash
+claude mcp add --scope user mediasoup -- uv run --directory "$(pwd)" mcp-server
+```
+
+`$(pwd)` saves this folder's path, so the server also finds its code and cache when Claude Code runs elsewhere. `/mcp` in Claude Code shows whether it's connected.
+
+The first tool call in a session takes a few seconds, because it loads the docs and models (minutes on the very first run, while everything is downloaded and embedded).
 
 ### Configuration
 
@@ -125,6 +147,7 @@ Ask a question about mediasoup. Type "stop" or "quit" to exit.
 src/app/
 ├── main.py, mediasoup_agent.py  # Terminal chat and the agent
 ├── ui/          # Streamlit app
+├── mcp/         # MCP server for other AI agents
 ├── data/        # Loading, caching, chunking and searching the docs and code; chat storage
 ├── logging/     # Interaction logs
 └── evaluation/  # Offline evaluation of the agent (not used by the app)
@@ -140,9 +163,12 @@ Tests use [pytest](https://docs.pytest.org) and live in `tests/`, which mirrors 
 Tests never call the Claude API: they swap the agent's model for pydantic-ai's [`TestModel` / `FunctionModel`](https://ai.pydantic.dev/testing/), and `tests/conftest.py` blocks real model requests.
 
 ```bash
-uv run pytest                     # all tests
-uv run pytest -m "not network"    # skip tests that need internet access
+uv run pytest                       # all tests
+uv run pytest -m "not network"      # skip tests that need internet access
+uv run pytest -m "not integration"  # skip the slower tests that start the MCP server as a subprocess
 ```
+
+The MCP server is also tested the way an external app uses it, see `tests/app/mcp/test_external_app.py`.
 
 GitHub Actions runs the same tests (without the network test) on every pull request and after each merge into `main`, see `.github/workflows/tests.yml`. The result shows up as a check on the pull request.
 

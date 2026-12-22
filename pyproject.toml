@@ -1,6 +1,6 @@
 [project]
 name = "app"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI chat assistant that answers questions about mediasoup and links each answer to the documentation it came from."
 readme = "README.md"
 authors = [
@@ -24,12 +24,14 @@ dependencies = [
     "tree-sitter-cpp>=0.23.4",
     "tree-sitter-typescript>=0.23.2",
     "tree-sitter-rust>=0.24.2",
+    "mcp>=2.3.0",
 ]
 
 [project.scripts]
 
 console = "app.main:main"
 app = "app.ui.launcher:main"
+mcp-server = "app.mcp.server:main"
 eval-answers = "app.evaluation.answer_questions:main"
 eval-judge = "app.evaluation.judge:main"
 eval-search = "app.evaluation.search_eval:main"
@@ -52,4 +54,5 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "network: needs internet access (deselect with '-m \"not network\"')",
+    "integration: starts the MCP server as a subprocess, takes a few seconds (deselect with '-m \"not integration\"')",
 ]

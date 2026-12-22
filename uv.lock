@@ -88,10 +88,11 @@ wheels = [
 
 [[package]]
 name = "app"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "mcp" },
     { name = "minsearch" },
     { name = "numpy" },
     { name = "pandas" },
@@ -118,6 +119,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.21.0" },
+    { name = "mcp", specifier = ">=2.3.0" },
     { name = "minsearch", specifier = ">=0.0.5" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pandas", specifier = ">=3.1.2" },

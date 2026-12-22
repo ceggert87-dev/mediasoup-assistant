@@ -32,6 +32,8 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 pytestmark = pytest.mark.integration
 
 SERVER_SCRIPT = Path(__file__).with_name("fake_data_server.py")
+# Seconds the server may take to start and answer the MCP handshake. Increased for the CI.
+SERVER_STARTUP_TIMEOUT = 30
 SERVER_DATA = {
     "docs": [{"filename": "doc/RTCP.md", "section": "NACK is supported."}],
     "files": {"worker/src/Router.cpp": "int createTransport() {\n  return 1;\n}\n"},
@@ -64,7 +66,7 @@ class ToolThenAnswer:
 async def _ask_external_app(model: ToolThenAnswer) -> str:
     """Run an agent that uses the MCP server (started as a subprocess) as its only tools."""
     server = StdioTransport(command=sys.executable, args=[str(SERVER_SCRIPT), json.dumps(SERVER_DATA)])
-    agent = Agent(FunctionModel(model.respond), toolsets=[MCPToolset(server)])
+    agent = Agent(FunctionModel(model.respond), toolsets=[MCPToolset(server, init_timeout=SERVER_STARTUP_TIMEOUT)])
     result = await agent.run("A question about mediasoup")
     return result.output
 

@@ -99,7 +99,7 @@ class TestFetchDocumentationChunks:
 
         chunks = fetch_documentation_chunks("owner", "repo", "main")
 
-        assert [chunk["filename"] for chunk in chunks] == ["repo-main/guide.md"] * 2
+        assert [chunk["filename"] for chunk in chunks] == ["guide.md"] * 2
         assert _first_lines([chunk["section"] for chunk in chunks]) == ["### Install", "### Usage"]
 
     def test_frontmatter_is_copied_to_each_chunk_and_not_searched(self, fake_download):
@@ -115,11 +115,14 @@ class TestFetchDocumentationChunks:
 
         chunks = fetch_documentation_chunks("owner", "repo", "main")
 
-        assert sorted(chunk["filename"] for chunk in chunks) == [
-            "repo-main/C.MD",
-            "repo-main/a.md",
-            "repo-main/b.mdx",
-        ]
+        assert sorted(chunk["filename"] for chunk in chunks) == ["C.MD", "a.md", "b.mdx"]
+
+    def test_filename_is_path_in_repo_without_zip_folder(self, fake_download):
+        fake_download({"doc/RTCP.md": b"### NACK\nSupported."})
+
+        chunks = fetch_documentation_chunks("owner", "repo", "main")
+
+        assert [chunk["filename"] for chunk in chunks] == ["doc/RTCP.md"]
 
     def test_failed_download_raises_error_with_status_code(self, fake_download):
         fake_download(status_code=404)
